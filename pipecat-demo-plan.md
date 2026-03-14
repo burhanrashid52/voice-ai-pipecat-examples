@@ -291,17 +291,18 @@ Both frontends consume the same:
 ## Video Script Outline
 
 1. **Intro** (1 min) — "Today I'll show you Pipecat, an open-source framework for voice AI"
-2. **Example 01** (3 min) — Build a voice bot from scratch with Daily.co, talk to it live
-3. **Example 02** (3 min) — "Let's make it useful" — add Google Calendar tools, ask the bot about your schedule
-4. **Example 03** (2 min) — "Let's see what's happening" — observers push live transcript to UI via Firebase Realtime DB
-5. **Example 04** (2 min) — "What if I want a different model?" — select from a dropdown, bot uses that LLM
-6. **Example 05** (3 min) — "What about mobile?" — Flutter app with bidirectional WebSocket audio, waveform animations, Firebase transcript
-7. **Example 06** (3 min) — "What about existing meetings?" — Recall.ai bot joins a Zoom/Meet call
-8. **Example 07** (3 min) — "What about a human face?" — Tavus avatar via Daily.co (easy path), then custom WebRTC (advanced)
-9. **Example 08-09** (3 min) — Code walkthrough only — HeyGen as an alternative avatar provider, plus advanced patterns (multi-model routing, travel agent, producer/consumer)
-10. **Outro** (1 min) — Recap + links
+2. **Architecture Diagram** (2 min) — Explain how Pipecat orchestrates multiple services (transport, STT, LLM, TTS, avatars) with a visual diagram
+3. **Example 01** (3 min) — Build a voice bot from scratch with Daily.co, talk to it live
+4. **Example 02** (3 min) — "Let's make it useful" — add Google Calendar tools, ask the bot about your schedule
+5. **Example 03** (2 min) — "Let's see what's happening" — observers push live transcript to UI via Firebase Realtime DB
+6. **Example 04** (2 min) — "What if I want a different model?" — select from a dropdown, bot uses that LLM
+7. **Example 05** (3 min) — "What about mobile?" — Flutter app with bidirectional WebSocket audio, waveform animations, Firebase transcript
+8. **Example 06** (3 min) — "What about existing meetings?" — Recall.ai bot joins a Zoom/Meet call
+9. **Example 07** (3 min) — "What about a human face?" — Tavus avatar via Daily.co (easy path), then custom WebRTC (advanced)
+10. **Example 08-09** (3 min) — Code walkthrough only — HeyGen as an alternative avatar provider, plus advanced patterns (multi-model routing, travel agent, producer/consumer)
+11. **Outro** (1 min) — Recap + links
 
-**Total estimated video:** ~25 minutes
+**Total estimated video:** ~27 minutes
 
 ---
 

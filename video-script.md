@@ -2,7 +2,7 @@
 
 Detailed step-by-step script for recording the demo video. Each section includes what to say, what to show on screen, and what to demo live.
 
-**Total estimated runtime:** ~25 minutes
+**Total estimated runtime:** ~27 minutes
 
 ---
 
@@ -20,11 +20,43 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 2. Example 01: Basic Daily.co Bot (3 min)
+## 2. How Pipecat Works — Architecture Diagram (2 min)
+
+**On screen:** Architecture diagram (prepared slide or animated graphic)
+
+**Talk track:**
+- "Before we jump into code, let me show you how Pipecat works under the hood."
+- "At its core, Pipecat is a pipeline — data flows through a series of processors, left to right."
+- "On the left, you have **transport** — that's how audio and video gets in and out. This could be Daily.co for WebRTC, a raw WebSocket, or even a third-party service like Recall.ai for meeting bots."
+- "Next, the audio hits a **Speech-to-Text** service — like OpenAI Whisper or Deepgram — which transcribes it into text."
+- "That text goes to an **LLM** — OpenAI, Gemini, Claude, you name it. Pipecat supports swapping these out easily. The LLM can also call **tools** — functions you define, like checking a calendar or searching flights."
+- "The LLM's response then goes to a **Text-to-Speech** service — Cartesia, ElevenLabs — which converts it back to audio."
+- "Optionally, that audio can also go to a **video avatar** service like Tavus or HeyGen, which generates a synchronized talking head."
+- "Finally, the audio (and video) goes back out through the transport to the user."
+- "The key thing is: every piece is modular and swappable. You can mix and match transports, LLMs, TTS engines, and avatar providers without changing the rest of your pipeline."
+- "On top of all this, Pipecat has **observers** — hooks that let you tap into any frame flowing through the pipeline. We'll use those to push real-time updates to a UI."
+
+**Show (diagram elements):**
+```
+[Transport In] → [STT] → [LLM + Tools] → [TTS] → [Avatar (optional)] → [Transport Out]
+     ↑                        ↑                                              ↓
+  Daily.co              Google Calendar                                   Daily.co
+  WebSocket             Flight Search                                     WebSocket
+  Recall.ai             Hotel Search                                      Recall.ai
+                              ↓
+                        [Observers] → Firebase → Web App / Mobile App
+```
+
+- Highlight each block as you talk about it
+- Show the swappable services underneath each block (multiple LLM logos, multiple TTS logos, etc.)
+
+---
+
+## 3. Example 01: Basic Daily.co Bot (3 min)
 
 **On screen:** Code editor + Daily.co room in browser
 
-### Step 2a: Setup & API Keys
+### Step 3a: Setup & API Keys
 **Talk track:**
 - "Let's start with the absolute basics. To run this first example, we need three API keys."
 - Walk through each key:
@@ -35,7 +67,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** `.env.example` file, briefly show each dashboard.
 
-### Step 2b: Code Walkthrough
+### Step 3b: Code Walkthrough
 **Talk track:**
 - "Here's the entire bot — it's about 30 lines of Python."
 - Walk through the pipeline: `transport.input() → stt → llm → tts → transport.output()`
@@ -43,7 +75,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Highlight the pipeline code in the editor.
 
-### Step 2c: Live Demo
+### Step 3c: Live Demo
 **Talk track:**
 - "Let's run it and talk to our bot."
 - Start the server, open the Daily room in browser
@@ -54,7 +86,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 3. Example 02: Tool Chain — Google Calendar (3 min)
+## 4. Example 02: Tool Chain — Google Calendar (3 min)
 
 **On screen:** Code editor + Daily.co room + calendar
 
@@ -87,11 +119,11 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 4. Example 03: Observers — Firebase Realtime (2 min)
+## 5. Example 03: Observers — Firebase Realtime (2 min)
 
 **On screen:** Code editor + web app + mobile app side by side
 
-### Step 4a: New API Keys
+### Step 5a: New API Keys
 **Talk track:**
 - "So far we can talk to the bot and it does things, but we can't see what's happening. Let's fix that with observers and Firebase."
 - "We need Firebase credentials — three things:"
@@ -102,7 +134,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Firebase Console setup.
 
-### Step 4b: Code Walkthrough
+### Step 5b: Code Walkthrough
 **Talk track:**
 - "Pipecat has this concept of observers — you can hook into any frame flowing through the pipeline."
 - "We register a custom observer. Every time the LLM produces a text chunk, we write it to Firebase Realtime Database."
@@ -110,7 +142,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Observer registration code, Firebase write code, frontend listener code.
 
-### Step 4c: Live Demo
+### Step 5c: Live Demo
 **Talk track:**
 - "Watch the web app and mobile app side by side as I talk to the bot."
 - Have a conversation — show the transcript appearing in real-time on both screens
@@ -120,11 +152,11 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 5. Example 04: Model Switching (2 min)
+## 6. Example 04: Model Switching (2 min)
 
 **On screen:** Code editor + web app with model dropdown
 
-### Step 5a: New API Keys
+### Step 6a: New API Keys
 **Talk track:**
 - "What if you want to use a different LLM? Let's add model switching."
 - "We need two new keys:"
@@ -134,7 +166,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Google AI Studio and Anthropic Console briefly.
 
-### Step 5b: Code Walkthrough
+### Step 6b: Code Walkthrough
 **Talk track:**
 - "On the frontend, we add a dropdown — OpenAI, Gemini, or Claude."
 - "When you click Start Bot, the selected model is sent as a parameter to the backend API."
@@ -142,7 +174,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Frontend dropdown code, backend model selection logic.
 
-### Step 5c: Live Demo
+### Step 6c: Live Demo
 **Talk track:**
 - "Let's start with OpenAI, ask a question."
 - Bot responds
@@ -154,16 +186,16 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 6. Example 05: WebSocket Transport — Flutter App (3 min)
+## 7. Example 05: WebSocket Transport — Flutter App (3 min)
 
 **On screen:** Code editor + Flutter app on device/emulator
 
-### Step 6a: API Keys
+### Step 7a: API Keys
 **Talk track:**
 - "No new keys for this one — and that's the point. We're dropping Daily.co entirely and using raw WebSocket transport instead."
 - "We still use OpenAI, Cartesia, and Firebase from before."
 
-### Step 6b: Code Walkthrough
+### Step 7b: Code Walkthrough
 **Talk track:**
 - "On the backend, we swap `DailyTransport` for `WebSocketServerTransport`. That's a one-line change."
 - "The Flutter app does two things over WebSocket:"
@@ -174,7 +206,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Backend transport swap, Flutter WebSocket code, animation widgets.
 
-### Step 6c: Live Demo
+### Step 7c: Live Demo
 **Talk track:**
 - "Here's the Flutter app running on my phone. Watch the outgoing waveform as I speak..."
 - Speak into the phone — show outgoing animation
@@ -186,11 +218,11 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 7. Example 06: Recall.ai — Meeting Bot (3 min)
+## 8. Example 06: Recall.ai — Meeting Bot (3 min)
 
 **On screen:** Code editor + Zoom/Google Meet + web app
 
-### Step 7a: New API Key
+### Step 8a: New API Key
 **Talk track:**
 - "What if you want your bot in an existing meeting — Zoom, Google Meet, or Teams? That's where Recall.ai comes in."
 - "One new key:"
@@ -199,7 +231,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Recall.ai dashboard briefly.
 
-### Step 7b: Code Walkthrough
+### Step 8b: Code Walkthrough
 **Talk track:**
 - "We use the Recall.ai API to create a bot and send it a meeting link."
 - "Recall joins the meeting, captures participant audio, and streams it to our FastAPI WebSocket endpoint."
@@ -207,7 +239,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Recall bot creation code, WebSocket endpoint, pipeline.
 
-### Step 7c: Live Demo
+### Step 8c: Live Demo
 **Talk track:**
 - "I've got a Zoom meeting open. Let's send our bot in..."
 - Enter the meeting URL, click start
@@ -219,11 +251,11 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 8. Example 07: Human Avatar — Tavus (3 min)
+## 9. Example 07: Human Avatar — Tavus (3 min)
 
 **On screen:** Code editor + Daily room with avatar / custom WebRTC view
 
-### Step 8a: New API Keys
+### Step 9a: New API Keys
 **Talk track:**
 - "Now let's give our bot a face. We'll use Tavus to generate a real-time video avatar."
 - "Two new keys:"
@@ -233,7 +265,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Tavus dashboard, replica selection.
 
-### Step 8b: Part A — Easy Path with Daily.co
+### Step 9b: Part A — Easy Path with Daily.co
 **Talk track:**
 - "The easiest way: add `TavusVideoService` to your existing Daily pipeline."
 - "TTS audio goes to Tavus, Tavus generates synchronized video of the avatar speaking, and it appears in the Daily room as a video participant."
@@ -241,7 +273,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Code diff — just the TavusVideoService addition.
 
-### Step 8c: Part A Live Demo
+### Step 9c: Part A Live Demo
 **Talk track:**
 - "Let's run it. Here's our Daily room..."
 - Avatar appears as a video participant
@@ -250,7 +282,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Daily room with Tavus avatar, live conversation.
 
-### Step 8d: Part B — Custom WebRTC
+### Step 9d: Part B — Custom WebRTC
 **Talk track:**
 - "But what if you don't want to use Daily? You can set up a custom WebRTC connection to Tavus directly."
 - "On the web app, we handle the WebRTC peer connection ourselves — video element, ICE candidates, the works."
@@ -260,11 +292,11 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 9. Examples 08-09: Code Walkthrough (3 min)
+## 10. Examples 08-09: Code Walkthrough (3 min)
 
 **On screen:** Code editor only — no live demos
 
-### Step 9a: HeyGen Avatar (Example 08)
+### Step 10a: HeyGen Avatar (Example 08)
 **Talk track:**
 - "We just saw Tavus. But Pipecat also supports HeyGen as an avatar provider."
 - "The code looks almost identical — you swap `TavusVideoService` for `HeyGenVideoService`, update the API key, and you're done."
@@ -273,7 +305,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Side-by-side code comparison of Tavus vs HeyGen setup.
 
-### Step 9b: Advanced Use Cases (Example 09)
+### Step 10b: Advanced Use Cases (Example 09)
 **Talk track:**
 - "Finally, let me show you some advanced patterns you can build with Pipecat. These are all in the repo as standalone samples."
 
@@ -302,7 +334,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 10. Outro (1 min)
+## 11. Outro (1 min)
 
 **On screen:** Repo landing page / summary slide
 
