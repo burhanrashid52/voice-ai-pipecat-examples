@@ -1,0 +1,321 @@
+# Pipecat Feature Showcase — Video Script
+
+Detailed step-by-step script for recording the demo video. Each section includes what to say, what to show on screen, and what to demo live.
+
+**Total estimated runtime:** ~25 minutes
+
+---
+
+## 1. Intro (1 min)
+
+**On screen:** Title card / repo landing page
+
+**Talk track:**
+- "Hey everyone, today I'm going to walk you through Pipecat — an open-source Python framework for building real-time voice and multimodal conversational AI agents."
+- "We're going to start with the simplest possible example and progressively add features — tool calling, real-time UI updates, model switching, mobile apps, meeting bots, and even human avatars."
+- "By the end, you'll see how flexible Pipecat is and how quickly you can build production-grade voice AI."
+- "Everything I show today is in this repo — link in the description."
+
+**Show:** Brief scroll through the repo structure, point out the examples folder.
+
+---
+
+## 2. Example 01: Basic Daily.co Bot (3 min)
+
+**On screen:** Code editor + Daily.co room in browser
+
+### Step 2a: Setup & API Keys
+**Talk track:**
+- "Let's start with the absolute basics. To run this first example, we need three API keys."
+- Walk through each key:
+  - **Daily.co** — "Go to dashboard.daily.co, sign up, grab your API key from Developers → API Keys. Daily gives us WebRTC transport — that's how audio goes in and out."
+  - **OpenAI** — "Go to platform.openai.com, create an API key. This powers our LLM and speech-to-text."
+  - **Cartesia** (or ElevenLabs) — "Go to play.cartesia.ai, get an API key. This is our text-to-speech engine."
+- "Add all three to your `.env` file."
+
+**Show:** `.env.example` file, briefly show each dashboard.
+
+### Step 2b: Code Walkthrough
+**Talk track:**
+- "Here's the entire bot — it's about 30 lines of Python."
+- Walk through the pipeline: `transport.input() → stt → llm → tts → transport.output()`
+- "That's it. Audio comes in from Daily, gets transcribed, sent to the LLM, converted to speech, and sent back."
+
+**Show:** Highlight the pipeline code in the editor.
+
+### Step 2c: Live Demo
+**Talk track:**
+- "Let's run it and talk to our bot."
+- Start the server, open the Daily room in browser
+- Have a short conversation with the bot
+- "And just like that, we have a working voice AI agent."
+
+**Show:** Terminal running the server, browser with Daily room, live conversation.
+
+---
+
+## 3. Example 02: Tool Chain — Google Calendar (3 min)
+
+**On screen:** Code editor + Daily.co room + calendar
+
+### Step 3a: New API Key
+**Talk track:**
+- "Now let's make this bot actually useful. We're going to give it access to our Google Calendar."
+- "We need one new key — Google Calendar credentials."
+  - **Google Calendar** — "Go to console.cloud.google.com, enable the Google Calendar API, create OAuth credentials or a service account key."
+- "The Daily, OpenAI, and Cartesia keys from before — those carry over, no changes needed."
+
+**Show:** Google Cloud Console → enabling Calendar API → creating credentials.
+
+### Step 3b: Code Walkthrough
+**Talk track:**
+- "We take our Example 01 bot and add tool functions — `get_upcoming_events` and `create_event`."
+- "We register these as function calls on the LLM service. When the LLM decides it needs calendar data, it calls our function."
+- Show the tool function registration code
+
+**Show:** Highlight the new tool functions and how they're registered.
+
+### Step 3c: Live Demo
+**Talk track:**
+- "Let's ask the bot: 'What's on my calendar today?'"
+- Bot fetches events and reads them back
+- "Now let's say: 'Schedule a meeting with John at 3pm tomorrow'"
+- Bot creates the event, confirms
+- "We just went from a basic chatbot to a useful assistant in about 20 lines of code."
+
+**Show:** Live conversation, Google Calendar updating in real-time.
+
+---
+
+## 4. Example 03: Observers — Firebase Realtime (2 min)
+
+**On screen:** Code editor + web app + mobile app side by side
+
+### Step 4a: New API Keys
+**Talk track:**
+- "So far we can talk to the bot and it does things, but we can't see what's happening. Let's fix that with observers and Firebase."
+- "We need Firebase credentials — three things:"
+  - **Firebase Service Account** — "Firebase Console → Project Settings → Service Accounts → Generate new private key"
+  - **Firebase Database URL** — "Create a Realtime Database in Firebase Console, copy the URL"
+  - **Firebase web/mobile config** — "Add a web app and a Flutter app in Firebase Console, copy the config"
+- "All previous keys carry over."
+
+**Show:** Firebase Console setup.
+
+### Step 4b: Code Walkthrough
+**Talk track:**
+- "Pipecat has this concept of observers — you can hook into any frame flowing through the pipeline."
+- "We register a custom observer. Every time the LLM produces a text chunk, we write it to Firebase Realtime Database."
+- "On the frontend — both web and mobile — we listen to Firebase. The transcript appears instantly."
+
+**Show:** Observer registration code, Firebase write code, frontend listener code.
+
+### Step 4c: Live Demo
+**Talk track:**
+- "Watch the web app and mobile app side by side as I talk to the bot."
+- Have a conversation — show the transcript appearing in real-time on both screens
+- "Both clients see the exact same updates, in real time. That's the power of observers + Firebase."
+
+**Show:** Split screen — Daily room, web app transcript, mobile app transcript all updating live.
+
+---
+
+## 5. Example 04: Model Switching (2 min)
+
+**On screen:** Code editor + web app with model dropdown
+
+### Step 5a: New API Keys
+**Talk track:**
+- "What if you want to use a different LLM? Let's add model switching."
+- "We need two new keys:"
+  - **Google Gemini** — "Go to aistudio.google.com, create an API key"
+  - **Anthropic Claude** — "Go to console.anthropic.com, create an API key"
+- "Everything else carries over."
+
+**Show:** Google AI Studio and Anthropic Console briefly.
+
+### Step 5b: Code Walkthrough
+**Talk track:**
+- "On the frontend, we add a dropdown — OpenAI, Gemini, or Claude."
+- "When you click Start Bot, the selected model is sent as a parameter to the backend API."
+- "The backend instantiates the right LLM service based on that parameter. That's it — no pipeline changes, no restart logic."
+
+**Show:** Frontend dropdown code, backend model selection logic.
+
+### Step 5c: Live Demo
+**Talk track:**
+- "Let's start with OpenAI, ask a question."
+- Bot responds
+- "Now let's stop, switch to Gemini, start again, ask the same question."
+- Bot responds with Gemini's style
+- "Same pipeline, different brain. Pipecat makes this a config change, not a rewrite."
+
+**Show:** Dropdown selection, bot responding with different models.
+
+---
+
+## 6. Example 05: WebSocket Transport — Flutter App (3 min)
+
+**On screen:** Code editor + Flutter app on device/emulator
+
+### Step 6a: API Keys
+**Talk track:**
+- "No new keys for this one — and that's the point. We're dropping Daily.co entirely and using raw WebSocket transport instead."
+- "We still use OpenAI, Cartesia, and Firebase from before."
+
+### Step 6b: Code Walkthrough
+**Talk track:**
+- "On the backend, we swap `DailyTransport` for `WebSocketServerTransport`. That's a one-line change."
+- "The Flutter app does two things over WebSocket:"
+  - "Captures microphone audio and streams raw audio frames to the server"
+  - "Receives TTS audio frames back and plays them on the speaker"
+- "We also have animations — a waveform pulse when you're speaking, and another when the bot is responding."
+- "And the Firebase transcript works exactly the same — same observer, same listener."
+
+**Show:** Backend transport swap, Flutter WebSocket code, animation widgets.
+
+### Step 6c: Live Demo
+**Talk track:**
+- "Here's the Flutter app running on my phone. Watch the outgoing waveform as I speak..."
+- Speak into the phone — show outgoing animation
+- "And now the incoming waveform as the bot responds..."
+- Bot responds — show incoming animation
+- "The transcript updates on the phone just like on the web. Full voice AI, no Daily, no WebRTC — just a WebSocket."
+
+**Show:** Flutter app with waveform animations, live conversation, transcript updating.
+
+---
+
+## 7. Example 06: Recall.ai — Meeting Bot (3 min)
+
+**On screen:** Code editor + Zoom/Google Meet + web app
+
+### Step 7a: New API Key
+**Talk track:**
+- "What if you want your bot in an existing meeting — Zoom, Google Meet, or Teams? That's where Recall.ai comes in."
+- "One new key:"
+  - **Recall.ai** — "Go to app.recall.ai, sign up, grab your API key"
+- "Everything else carries over."
+
+**Show:** Recall.ai dashboard briefly.
+
+### Step 7b: Code Walkthrough
+**Talk track:**
+- "We use the Recall.ai API to create a bot and send it a meeting link."
+- "Recall joins the meeting, captures participant audio, and streams it to our FastAPI WebSocket endpoint."
+- "Pipecat processes it — same STT → LLM → TTS pipeline — and sends audio back through Recall."
+
+**Show:** Recall bot creation code, WebSocket endpoint, pipeline.
+
+### Step 7c: Live Demo
+**Talk track:**
+- "I've got a Zoom meeting open. Let's send our bot in..."
+- Enter the meeting URL, click start
+- Bot joins the Zoom call
+- Have a conversation in the meeting with the bot
+- "Our Pipecat bot just joined a Zoom call, listened, and responded — without us needing to build any Zoom integration ourselves."
+
+**Show:** Zoom meeting with bot participant, live conversation.
+
+---
+
+## 8. Example 07: Human Avatar — Tavus (3 min)
+
+**On screen:** Code editor + Daily room with avatar / custom WebRTC view
+
+### Step 8a: New API Keys
+**Talk track:**
+- "Now let's give our bot a face. We'll use Tavus to generate a real-time video avatar."
+- "Two new keys:"
+  - **Tavus API Key** — "Go to platform.tavus.io, grab your API key"
+  - **Tavus Replica ID** — "In the Tavus dashboard, select or create a replica — that's the face your bot will use — and copy the ID"
+- "Everything else carries over."
+
+**Show:** Tavus dashboard, replica selection.
+
+### Step 8b: Part A — Easy Path with Daily.co
+**Talk track:**
+- "The easiest way: add `TavusVideoService` to your existing Daily pipeline."
+- "TTS audio goes to Tavus, Tavus generates synchronized video of the avatar speaking, and it appears in the Daily room as a video participant."
+- "Minimal code change from our earlier examples."
+
+**Show:** Code diff — just the TavusVideoService addition.
+
+### Step 8c: Part A Live Demo
+**Talk track:**
+- "Let's run it. Here's our Daily room..."
+- Avatar appears as a video participant
+- Have a conversation — avatar speaks with lip sync
+- "A realistic human avatar, speaking in real-time, with just a few lines of code."
+
+**Show:** Daily room with Tavus avatar, live conversation.
+
+### Step 8d: Part B — Custom WebRTC
+**Talk track:**
+- "But what if you don't want to use Daily? You can set up a custom WebRTC connection to Tavus directly."
+- "On the web app, we handle the WebRTC peer connection ourselves — video element, ICE candidates, the works."
+- "More control, more code — but same result."
+
+**Show:** Custom WebRTC code, web app with embedded video element, brief demo.
+
+---
+
+## 9. Examples 08-09: Code Walkthrough (3 min)
+
+**On screen:** Code editor only — no live demos
+
+### Step 9a: HeyGen Avatar (Example 08)
+**Talk track:**
+- "We just saw Tavus. But Pipecat also supports HeyGen as an avatar provider."
+- "The code looks almost identical — you swap `TavusVideoService` for `HeyGenVideoService`, update the API key, and you're done."
+- "I'm not going to run this live, but here's the code side by side so you can see how modular Pipecat is."
+- "If you want to try it, you'll need a HeyGen API key from app.heygen.com."
+
+**Show:** Side-by-side code comparison of Tavus vs HeyGen setup.
+
+### Step 9b: Advanced Use Cases (Example 09)
+**Talk track:**
+- "Finally, let me show you some advanced patterns you can build with Pipecat. These are all in the repo as standalone samples."
+
+**9b-i: Multi-Model Customer Support Agent**
+- "Here's a customer support bot that routes simple questions to a fast, cheap model and complex questions to a powerful one. It uses `LLMSwitcher` with automatic classification."
+
+**Show:** Routing logic code.
+
+**9b-ii: Travel Agent**
+- "Here's a travel agent that combines multiple tools — calendar, flight search, hotel search — in a multi-turn conversation."
+
+**Show:** Multi-tool registration code.
+
+**9b-iii: Recall + Map Visualization**
+- "This one joins a meeting via Recall, extracts location mentions from the conversation, and plots them on a live map."
+
+**Show:** Location extraction + map rendering code.
+
+**9b-iv: Producer/Consumer**
+- "And this one shows how to scale — one producer pipeline feeding frames to multiple consumer pipelines. Useful for broadcasting or multi-tenant setups."
+
+**Show:** Producer/consumer architecture code.
+
+**Talk track:**
+- "All of these are in the repo for you to explore. They're more advanced, but they show what's possible when you combine Pipecat's building blocks."
+
+---
+
+## 10. Outro (1 min)
+
+**On screen:** Repo landing page / summary slide
+
+**Talk track:**
+- "So that's Pipecat. We went from a 30-line voice bot to a full-featured AI assistant with:"
+  - "Tool calling for real-world actions"
+  - "Real-time UI updates via Firebase"
+  - "Model switching with a dropdown"
+  - "Mobile apps over WebSocket"
+  - "Meeting bots via Recall.ai"
+  - "Human avatars with Tavus"
+- "And we barely scratched the surface — check out the advanced examples in the repo."
+- "All the code is open source, link in the description. Star the repo if you found this useful."
+- "Thanks for watching, and let me know in the comments what you'd build with Pipecat."
+
+**Show:** Repo URL, Pipecat links, subscribe/like prompt.
