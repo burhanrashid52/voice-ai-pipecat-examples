@@ -72,8 +72,9 @@ Detailed step-by-step script for recording the demo video. Each section includes
 - "Here's the entire bot — it's about 30 lines of Python."
 - Walk through the pipeline: `transport.input() → stt → llm → tts → transport.output()`
 - "That's it. Audio comes in from Daily, gets transcribed, sent to the LLM, converted to speech, and sent back."
+- "If you want a deeper understanding of how every piece connects — the VAD, the context aggregator, how the FastAPI server spawns the bot, and the full data flow — I've written a detailed walkthrough in the repo: `backend/examples/01_basic_daily/WALKTHROUGH.md`. Open that alongside the code and it'll all click."
 
-**Show:** Highlight the pipeline code in the editor.
+**Show:** Highlight the pipeline code in the editor. Briefly flip to `WALKTHROUGH.md` in the editor to show the data flow diagram, then come back to the live demo.
 
 ### Step 3c: Live Demo
 **Talk track:**

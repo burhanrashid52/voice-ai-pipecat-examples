@@ -313,11 +313,12 @@ We implement **one example at a time**: build it, verify it works, update the RE
 ### Step-by-step checklist
 
 #### Example 01: Basic Daily.co Bot
-- [ ] Implement backend (`backend/examples/01_basic_daily/`)
-- [ ] Implement web-app support
+- [x] Implement backend (`backend/examples/01_basic_daily/`)
+- [x] Implement web-app support
 - [ ] Implement mobile-app support
-- [ ] Verify: bot joins Daily room, voice conversation works
-- [ ] Update `README.md`: project intro, setup instructions, Example 01 usage
+- [x] Verify: bot joins Daily room, voice conversation works
+- [x] Update `README.md`: project intro, setup instructions, Example 01 usage
+- [x] Write `backend/examples/01_basic_daily/WALKTHROUGH.md`: end-to-end explanation of how all pieces connect (pipeline, VAD, context, FastAPI ↔ bot subprocess, data flow diagram)
 
 #### Example 02: Tool Chain — Google Calendar
 - [ ] Implement backend (`backend/examples/02_tool_chain/`)
