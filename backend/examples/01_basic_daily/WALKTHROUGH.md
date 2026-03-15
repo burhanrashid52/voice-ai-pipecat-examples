@@ -42,16 +42,16 @@ Browser (user hears the response)
 
 ## The Pipecat Pipeline
 
-The core of the bot is this single pipeline in `bot.py`:
+The core of the bot is this single pipeline in [`bot.py`](bot.py#L62):
 
 ```python
 Pipeline([
-    transport.input(),         # 1. Receive audio from Daily
-    stt,                       # 2. Transcribe speech → text (OpenAI Whisper)
-    context_aggregator.user(), # 3. Add user message to conversation context
-    llm,                       # 4. Generate reply (GPT-4o)
-    tts,                       # 5. Convert reply → audio (Cartesia)
-    transport.output(),        # 6. Send audio back to Daily
+    transport.input(),              # 1. Receive audio from Daily
+    stt,                            # 2. Transcribe speech → text (OpenAI Whisper)
+    context_aggregator.user(),      # 3. Add user message to conversation context
+    llm,                            # 4. Generate reply (GPT-4o)
+    tts,                            # 5. Convert reply → audio (Cartesia)
+    transport.output(),             # 6. Send audio back to Daily
     context_aggregator.assistant(), # 7. Save assistant reply to context
 ])
 ```
@@ -60,26 +60,24 @@ Frames flow left to right. Each processor receives frames from the one before it
 
 ### What each piece does
 
-| Step | Component | What it does |
-|------|-----------|--------------|
-| 1 | `DailyTransport.input()` | Receives raw audio frames from the Daily WebRTC room. VAD (Voice Activity Detection) is enabled here via `SileroVADAnalyzer` — it detects when the user starts and stops speaking. |
-| 2 | `OpenAISTTService` | Sends audio frames to OpenAI Whisper. When speech ends (detected by VAD), emits a `TranscriptionFrame` containing the text. |
-| 3 | `context_aggregator.user()` | Accumulates transcription frames and adds the completed user message to the `OpenAILLMContext` object (the conversation history). |
-| 4 | `OpenAILLMService` | Sends the full context to GPT-4o. Streams the reply back as `TextFrame` chunks. |
-| 5 | `CartesiaTTSService` | Receives text chunks and streams them to Cartesia over a WebSocket. Emits `AudioRawFrame` chunks as they come back. |
-| 6 | `DailyTransport.output()` | Takes audio frames and plays them into the Daily room so the user can hear them. |
-| 7 | `context_aggregator.assistant()` | Collects the full LLM reply and saves it to the context, so the next turn has the full conversation history. |
+| Step | Component | Code | What it does |
+|------|-----------|------|--------------|
+| 1 | `DailyTransport.input()` | [`bot.py:27`](bot.py#L27) | Receives raw audio frames from the Daily WebRTC room. VAD is enabled here via `SileroVADAnalyzer` — it detects when the user starts and stops speaking. |
+| 2 | `OpenAISTTService` | [`bot.py:39`](bot.py#L39) | Sends audio frames to OpenAI Whisper. When speech ends (detected by VAD), emits a `TranscriptionFrame` containing the text. |
+| 3 | `context_aggregator.user()` | [`bot.py:60`](bot.py#L60) | Accumulates transcription frames and adds the completed user message to the `OpenAILLMContext` object (the conversation history). |
+| 4 | `OpenAILLMService` | [`bot.py:41`](bot.py#L41) | Sends the full context to GPT-4o. Streams the reply back as `TextFrame` chunks. |
+| 5 | `CartesiaTTSService` | [`bot.py:43`](bot.py#L43) | Receives text chunks and streams them to Cartesia over a WebSocket. Emits `AudioRawFrame` chunks as they come back. |
+| 6 | `DailyTransport.output()` | [`bot.py:27`](bot.py#L27) | Takes audio frames and plays them into the Daily room so the user can hear them. |
+| 7 | `context_aggregator.assistant()` | [`bot.py:60`](bot.py#L60) | Collects the full LLM reply and saves it to the context, so the next turn has the full conversation history. |
 
 ---
 
 ## VAD — How the Bot Knows When You Stop Talking
 
-`SileroVADAnalyzer` runs a lightweight ML model (ONNX) on every incoming audio chunk to detect whether a human voice is present.
+[`bot.py:31`](bot.py#L31) — `SileroVADAnalyzer` runs a lightweight ML model (ONNX) on every incoming audio chunk to detect whether a human voice is present.
 
 - **While you're speaking:** audio frames are buffered.
 - **When silence is detected** (after ~0.5s): the buffered audio is flushed to the STT service.
-
-This is passed to `DailyParams`:
 
 ```python
 DailyParams(
@@ -96,7 +94,7 @@ Without VAD, the bot would try to transcribe a continuous stream and never know 
 
 ## Context — How the Bot Remembers the Conversation
 
-`OpenAILLMContext` holds the full message history as a list of `{"role": ..., "content": ...}` dicts — the same format OpenAI's Chat API expects.
+[`bot.py:50`](bot.py#L50) — `OpenAILLMContext` holds the full message history as a list of `{"role": ..., "content": ...}` dicts — the same format OpenAI's Chat API expects.
 
 ```python
 messages = [
@@ -114,7 +112,7 @@ context_aggregator = llm.create_context_aggregator(context)
 
 ## The First Greeting
 
-When the first participant joins the Daily room, the bot proactively greets them:
+[`bot.py:76`](bot.py#L76) — When the first participant joins the Daily room, the bot proactively greets them:
 
 ```python
 @transport.event_handler("on_first_participant_joined")
@@ -132,11 +130,11 @@ async def on_first_participant_joined(transport, participant):
 
 ## The FastAPI Server
 
-`app.py` does three things:
+[`../../app.py:49`](../../app.py#L49) — `app.py` does three things:
 
-1. **Creates a Daily room** via `DailyRESTHelper.create_room()` — this calls the Daily REST API and returns a room URL.
-2. **Mints tokens** — one owner token for the bot (full permissions), one participant token for the user (sent to the browser).
-3. **Spawns `bot.py`** as a subprocess with the room URL and bot token as arguments.
+1. **Creates a Daily room** via [`DailyRESTHelper.create_room()`](../../app.py#L53) — calls the Daily REST API and returns a room URL.
+2. **Mints tokens** — [`one owner token for the bot`](../../app.py#L59), [`one participant token for the user`](../../app.py#L60) (sent to the browser).
+3. **Spawns `bot.py`** as a subprocess — [`app.py:69`](../../app.py#L69).
 
 ```python
 proc = subprocess.Popen(
@@ -194,8 +192,8 @@ The bot runs independently. The FastAPI server just tracks the subprocess so it 
 
 | File | Purpose |
 |------|---------|
-| `backend/app.py` | FastAPI server — room creation, token minting, subprocess management |
-| `backend/examples/01_basic_daily/bot.py` | Pipecat pipeline — the actual voice bot |
-| `web-app/src/api/backendClient.ts` | HTTP calls to start/stop the bot |
-| `web-app/src/components/DailyRoom.tsx` | React UI — Start/Stop controls, Daily iframe |
-| `.env` | API keys (Daily, OpenAI, Cartesia) |
+| [`backend/app.py`](../../app.py) | FastAPI server — room creation, token minting, subprocess management |
+| [`backend/examples/01_basic_daily/bot.py`](bot.py) | Pipecat pipeline — the actual voice bot |
+| [`web-app/src/api/backendClient.ts`](../../../web-app/src/api/backendClient.ts) | HTTP calls to start/stop the bot |
+| [`web-app/src/components/DailyRoom.tsx`](../../../web-app/src/components/DailyRoom.tsx) | React UI — Start/Stop controls, Daily iframe |
+| [`.env.example`](../../../.env.example) | Template for all required API keys |
