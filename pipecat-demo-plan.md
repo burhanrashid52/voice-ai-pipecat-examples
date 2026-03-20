@@ -321,11 +321,12 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [x] Write `backend/examples/01_basic_daily/WALKTHROUGH.md`: end-to-end explanation of how all pieces connect (pipeline, VAD, context, FastAPI ↔ bot subprocess, data flow diagram)
 
 #### Example 02: Tool Chain — Google Calendar
-- [ ] Implement backend (`backend/examples/02_tool_chain/`)
-- [ ] Implement web-app support
+- [x] Implement backend (`backend/examples/02_tool_chain/`)
+- [x] Implement web-app support
 - [ ] Implement mobile-app support
-- [ ] Verify: bot reads/creates calendar events via voice
+- [x] Verify: bot reads/creates calendar events via voice
 - [ ] Update `README.md`: add Example 02 setup (Google Calendar credentials)
+- [x] Write `backend/examples/02_tool_chain/WALKTHROUGH.md`: end-to-end explanation of function calling, tool registration, Google Calendar auth, and data flow diagram
 
 #### Example 03: Observers — Firebase Realtime
 - [ ] Implement backend (`backend/examples/03_observers_ui/`)

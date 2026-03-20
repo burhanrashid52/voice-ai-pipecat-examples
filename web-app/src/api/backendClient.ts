@@ -5,6 +5,10 @@ export interface BotSession {
   token: string;
 }
 
+// ---------------------------------------------------------------------------
+// Example 01 — Basic Daily.co Bot
+// ---------------------------------------------------------------------------
+
 export async function startBot(): Promise<BotSession> {
   const res = await fetch(`${BASE}/api/01/start`, { method: "POST" });
   if (!res.ok) {
@@ -15,6 +19,24 @@ export async function startBot(): Promise<BotSession> {
 
 export async function stopBot(room_url: string): Promise<void> {
   await fetch(`${BASE}/api/01/stop?room_url=${encodeURIComponent(room_url)}`, {
+    method: "POST",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Example 02 — Tool Chain (Google Calendar)
+// ---------------------------------------------------------------------------
+
+export async function startBot02(): Promise<BotSession> {
+  const res = await fetch(`${BASE}/api/02/start`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`Failed to start bot: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+export async function stopBot02(room_url: string): Promise<void> {
+  await fetch(`${BASE}/api/02/stop?room_url=${encodeURIComponent(room_url)}`, {
     method: "POST",
   });
 }

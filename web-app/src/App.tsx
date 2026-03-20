@@ -1,7 +1,46 @@
+import { useState } from "react";
 import DailyRoom from "./components/DailyRoom";
+import CalendarBot from "./components/CalendarBot";
+
+const EXAMPLES = [
+  { id: "01", label: "01 — Basic Daily.co Bot" },
+  { id: "02", label: "02 — Tool Chain: Google Calendar" },
+];
 
 function App() {
-  return <DailyRoom />;
+  const [activeExample, setActiveExample] = useState("01");
+
+  return (
+    <div className="flex min-h-screen bg-[#16171d] text-gray-100">
+      {/* Sidebar */}
+      <aside className="w-64 shrink-0 border-r border-gray-800 py-8 px-4">
+        <p className="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-4 px-2">
+          Examples
+        </p>
+        <nav className="space-y-1">
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex.id}
+              onClick={() => setActiveExample(ex.id)}
+              className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer ${
+                activeExample === ex.id
+                  ? "bg-violet-700 text-white font-medium"
+                  : "text-gray-400 hover:bg-gray-800 hover:text-gray-200"
+              }`}
+            >
+              {ex.label}
+            </button>
+          ))}
+        </nav>
+      </aside>
+
+      {/* Main content */}
+      <main className="flex-1 overflow-auto">
+        {activeExample === "01" && <DailyRoom />}
+        {activeExample === "02" && <CalendarBot />}
+      </main>
+    </div>
+  );
 }
 
 export default App;

@@ -100,21 +100,29 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Google Cloud Console → enabling Calendar API → creating credentials.
 
-### Step 3b: Code Walkthrough
+### Step 4b: Code Walkthrough
 **Talk track:**
-- "We take our Example 01 bot and add tool functions — `get_upcoming_events` and `create_event`."
-- "We register these as function calls on the LLM service. When the LLM decides it needs calendar data, it calls our function."
-- Show the tool function registration code
+- "We take our Example 01 bot and add two tool functions — `get_upcoming_events` and `create_event`."
+- "Each function is a plain async Python function. The LLM decides when to call them — we just define what they do."
+- Walk through `get_upcoming_events`: "We call the Google Calendar API, grab the next N events, and return them as a list of dicts. Pipecat serialises the result back into the LLM context automatically."
+- Walk through `create_event`: "We parse the ISO 8601 start time the LLM gives us, compute the end time, and call `events().insert()`."
+- "To wire them in, we call `llm.register_function()` for each tool, and pass the OpenAI-format tool definitions to `OpenAILLMContext`."
+- "The pipeline is identical to Example 01 — we didn't touch transport, STT, or TTS. That's the point."
 
-**Show:** Highlight the new tool functions and how they're registered.
+**Key code lines:**
+- [`backend/examples/02_tool_chain/bot.py:109`](backend/examples/02_tool_chain/bot.py) — `llm.register_function("get_upcoming_events", get_upcoming_events)`
+- [`backend/examples/02_tool_chain/bot.py:110`](backend/examples/02_tool_chain/bot.py) — `llm.register_function("create_event", create_event)`
+- [`backend/examples/02_tool_chain/bot.py:169`](backend/examples/02_tool_chain/bot.py) — `context = OpenAILLMContext(messages, tools)` — tools list passed here
 
-### Step 3c: Live Demo
+**Show:** Highlight `register_function` calls and the `tools` list in the code.
+
+### Step 4c: Live Demo
 **Talk track:**
 - "Let's ask the bot: 'What's on my calendar today?'"
 - Bot fetches events and reads them back
 - "Now let's say: 'Schedule a meeting with John at 3pm tomorrow'"
 - Bot creates the event, confirms
-- "We just went from a basic chatbot to a useful assistant in about 20 lines of code."
+- "We just went from a basic chatbot to a useful assistant in about 20 lines of new code."
 
 **Show:** Live conversation, Google Calendar updating in real-time.
 

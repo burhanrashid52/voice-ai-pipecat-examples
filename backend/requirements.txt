@@ -3,3 +3,5 @@ uvicorn[standard]
 python-dotenv
 aiohttp
 pipecat-ai[daily,openai,cartesia,silero]
+google-api-python-client
+google-auth
