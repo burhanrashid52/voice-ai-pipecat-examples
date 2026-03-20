@@ -146,10 +146,20 @@ Detailed step-by-step script for recording the demo video. Each section includes
 ### Step 5b: Code Walkthrough
 **Talk track:**
 - "Pipecat has this concept of observers — you can hook into any frame flowing through the pipeline."
-- "We register a custom observer. Every time the LLM produces a text chunk, we write it to Firebase Realtime Database."
-- "On the frontend — both web and mobile — we listen to Firebase. The transcript appears instantly."
+- "We write a class that extends `BaseObserver` and overrides `on_push_frame`. We check the frame type — if it's a `TranscriptionFrame` with `finalized=True`, that's the user's committed utterance. If it's an `LLMFullResponseEndFrame`, we've got the full bot reply."
+- "Neither of these changes the pipeline at all. The observer is read-only — it just watches."
+- "We write each message to Firebase Realtime Database under `sessions/{session_id}/messages/`. Firebase pushes the update to every connected client immediately."
+- "On the frontend, a single `onValue` listener on that Firebase path re-renders the transcript panel every time a new message lands."
 
-**Show:** Observer registration code, Firebase write code, frontend listener code.
+**Key code lines:**
+- [`backend/examples/03_observers_ui/bot.py:44`](backend/examples/03_observers_ui/bot.py) — `FirebaseTranscriptObserver` class definition
+- [`backend/examples/03_observers_ui/bot.py:57`](backend/examples/03_observers_ui/bot.py) — `TranscriptionFrame` capture (user utterance)
+- [`backend/examples/03_observers_ui/bot.py:63`](backend/examples/03_observers_ui/bot.py) — `LLMTextFrame` accumulation (streaming tokens)
+- [`backend/examples/03_observers_ui/bot.py:67`](backend/examples/03_observers_ui/bot.py) — `LLMFullResponseEndFrame` triggers the Firebase write
+- [`backend/examples/03_observers_ui/bot.py:141`](backend/examples/03_observers_ui/bot.py) — `observers=[observer]` passed to `PipelineTask`
+- [`web-app/src/components/ObserversUI.tsx:55`](web-app/src/components/ObserversUI.tsx) — `onValue` Firebase listener in React
+
+**Show:** Observer class in editor, `PipelineTask(observers=[observer])`, Firebase write in `_write_message`, frontend `onValue` listener.
 
 ### Step 5c: Live Demo
 **Talk track:**

@@ -104,7 +104,7 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 |-----|-----------------|
 | `FIREBASE_SERVICE_ACCOUNT` | [Firebase Console](https://console.firebase.google.com) → Project Settings → Service Accounts → Generate new private key |
 | `FIREBASE_DATABASE_URL` | Firebase Console → Realtime Database → Create Database → copy the URL |
-| Firebase web/mobile config | Firebase Console → Project Settings → General → Your Apps → Add Web/Flutter app → copy config |
+| `VITE_FIREBASE_DATABASE_URL` | Same URL as above — `VITE_` prefix exposes it to the React frontend |
 
 *Reuses from earlier:* `DAILY_API_KEY`, `OPENAI_API_KEY`, `CARTESIA_API_KEY`
 
@@ -329,11 +329,12 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [x] Write `backend/examples/02_tool_chain/WALKTHROUGH.md`: end-to-end explanation of function calling, tool registration, Google Calendar auth, and data flow diagram
 
 #### Example 03: Observers — Firebase Realtime
-- [ ] Implement backend (`backend/examples/03_observers_ui/`)
-- [ ] Implement web-app Firebase listener + transcript panel
+- [x] Implement backend (`backend/examples/03_observers_ui/`)
+- [x] Implement web-app Firebase listener + transcript panel
 - [ ] Implement mobile-app Firebase listener + transcript panel
 - [ ] Verify: live transcript appears on both web and mobile
 - [ ] Update `README.md`: add Example 03 setup (Firebase config)
+- [x] Write `backend/examples/03_observers_ui/WALKTHROUGH.md`: observer pattern, Firebase write, frontend listener, data flow diagram
 
 #### Example 04: Model Switching
 - [ ] Implement backend (`backend/examples/04_model_switching/`)

@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 import time
+import uuid
 from contextlib import asynccontextmanager
 
 import aiohttp
@@ -125,6 +126,55 @@ async def start_bot_02():
 @app.post("/api/02/stop")
 async def stop_bot_02(room_url: str):
     """Terminate the calendar bot subprocess and delete the Daily room."""
+    proc = _bot_procs.pop(room_url, None)
+    if proc:
+        proc.terminate()
+
+    try:
+        await _daily_helper.delete_room_by_url(room_url)
+    except Exception:
+        pass
+
+    return JSONResponse({"stopped": True})
+
+
+# ---------------------------------------------------------------------------
+# Example 03 — Observers + Firebase Realtime
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/03/start")
+async def start_bot_03():
+    """Create a Daily room, spawn the observer bot subprocess, return room_url + tokens."""
+    expiry = int(time.time()) + 600  # 10 minutes
+
+    room = await _daily_helper.create_room(
+        DailyRoomParams(
+            properties=DailyRoomProperties(exp=expiry, enable_chat=False)
+        )
+    )
+
+    bot_token = await _daily_helper.get_token(room.url, expiry_time=600, owner=True)
+    user_token = await _daily_helper.get_token(room.url, expiry_time=600, owner=False)
+
+    session_id = uuid.uuid4().hex
+
+    bot_script = os.path.join(
+        os.path.dirname(__file__), "examples", "03_observers_ui", "bot.py"
+    )
+
+    proc = subprocess.Popen(
+        [sys.executable, bot_script, "-u", room.url, "-t", bot_token, "-s", session_id],
+        cwd=os.path.dirname(__file__),
+    )
+    _bot_procs[room.url] = proc
+
+    return JSONResponse({"room_url": room.url, "token": user_token, "session_id": session_id})
+
+
+@app.post("/api/03/stop")
+async def stop_bot_03(room_url: str):
+    """Terminate the observer bot subprocess and delete the Daily room."""
     proc = _bot_procs.pop(room_url, None)
     if proc:
         proc.terminate()

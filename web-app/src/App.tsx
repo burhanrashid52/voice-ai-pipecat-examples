@@ -1,14 +1,17 @@
 import { useState } from "react";
 import DailyRoom from "./components/DailyRoom";
 import CalendarBot from "./components/CalendarBot";
+import ObserversUI, { TranscriptPanel, type Message } from "./components/ObserversUI";
 
 const EXAMPLES = [
   { id: "01", label: "01 — Basic Daily.co Bot" },
   { id: "02", label: "02 — Tool Chain: Google Calendar" },
+  { id: "03", label: "03 — Observers: Live Transcript" },
 ];
 
 function App() {
   const [activeExample, setActiveExample] = useState("01");
+  const [transcriptMessages, setTranscriptMessages] = useState<Message[]>([]);
 
   return (
     <div className="flex min-h-screen bg-[#16171d] text-gray-100">
@@ -34,10 +37,18 @@ function App() {
         </nav>
       </aside>
 
+      {/* Transcript panel — only visible for Example 03, placed between sidebar and main */}
+      {activeExample === "03" && (
+        <TranscriptPanel messages={transcriptMessages} />
+      )}
+
       {/* Main content */}
       <main className="flex-1 overflow-auto">
         {activeExample === "01" && <DailyRoom />}
         {activeExample === "02" && <CalendarBot />}
+        {activeExample === "03" && (
+          <ObserversUI onMessages={setTranscriptMessages} />
+        )}
       </main>
     </div>
   );
