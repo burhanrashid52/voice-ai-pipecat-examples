@@ -2,11 +2,13 @@ import { useState } from "react";
 import DailyRoom from "./components/DailyRoom";
 import CalendarBot from "./components/CalendarBot";
 import ObserversUI, { TranscriptPanel, type Message } from "./components/ObserversUI";
+import ModelSwitching from "./components/ModelSwitching";
 
 const EXAMPLES = [
   { id: "01", label: "01 — Basic Daily.co Bot" },
   { id: "02", label: "02 — Tool Chain: Google Calendar" },
   { id: "03", label: "03 — Observers: Live Transcript" },
+  { id: "04", label: "04 — Model Switching" },
 ];
 
 function App() {
@@ -49,6 +51,7 @@ function App() {
         {activeExample === "03" && (
           <ObserversUI onMessages={setTranscriptMessages} />
         )}
+        {activeExample === "04" && <ModelSwitching />}
       </main>
     </div>
   );

@@ -185,3 +185,65 @@ async def stop_bot_03(room_url: str):
         pass
 
     return JSONResponse({"stopped": True})
+
+
+# ---------------------------------------------------------------------------
+# Example 04 — Model Switching
+# ---------------------------------------------------------------------------
+
+SUPPORTED_MODELS = {
+    "gpt-4o",
+    "gpt-4o-mini",
+    "gemini-2.0-flash",
+    "gemini-1.5-pro",
+    "claude-sonnet-4-6",
+    "claude-haiku-4-5-20251001",
+}
+
+
+@app.post("/api/04/start")
+async def start_bot_04(model: str = "gpt-4o"):
+    """Create a Daily room, spawn the model-switching bot subprocess, return room_url + user token."""
+    if model not in SUPPORTED_MODELS:
+        return JSONResponse(
+            {"error": f"Unsupported model '{model}'. Choose from: {', '.join(sorted(SUPPORTED_MODELS))}"},
+            status_code=400,
+        )
+
+    expiry = int(time.time()) + 600  # 10 minutes
+
+    room = await _daily_helper.create_room(
+        DailyRoomParams(
+            properties=DailyRoomProperties(exp=expiry, enable_chat=False)
+        )
+    )
+
+    bot_token = await _daily_helper.get_token(room.url, expiry_time=600, owner=True)
+    user_token = await _daily_helper.get_token(room.url, expiry_time=600, owner=False)
+
+    bot_script = os.path.join(
+        os.path.dirname(__file__), "examples", "04_model_switching", "bot.py"
+    )
+
+    proc = subprocess.Popen(
+        [sys.executable, bot_script, "-u", room.url, "-t", bot_token, "-m", model],
+        cwd=os.path.dirname(__file__),
+    )
+    _bot_procs[room.url] = proc
+
+    return JSONResponse({"room_url": room.url, "token": user_token, "model": model})
+
+
+@app.post("/api/04/stop")
+async def stop_bot_04(room_url: str):
+    """Terminate the model-switching bot subprocess and delete the Daily room."""
+    proc = _bot_procs.pop(room_url, None)
+    if proc:
+        proc.terminate()
+
+    try:
+        await _daily_helper.delete_room_by_url(room_url)
+    except Exception:
+        pass
+
+    return JSONResponse({"stopped": True})

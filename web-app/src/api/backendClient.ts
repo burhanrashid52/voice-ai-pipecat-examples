@@ -62,3 +62,45 @@ export async function stopBot03(room_url: string): Promise<void> {
     method: "POST",
   });
 }
+
+// ---------------------------------------------------------------------------
+// Example 04 — Model Switching
+// ---------------------------------------------------------------------------
+
+export interface ModelBotSession extends BotSession {
+  model: string;
+}
+
+export type SupportedModel =
+  | "gpt-4o"
+  | "gpt-4o-mini"
+  | "gemini-2.0-flash"
+  | "gemini-1.5-pro"
+  | "claude-sonnet-4-6"
+  | "claude-haiku-4-5-20251001";
+
+export const MODEL_OPTIONS: { value: SupportedModel; label: string }[] = [
+  { value: "gpt-4o", label: "OpenAI — GPT-4o" },
+  { value: "gpt-4o-mini", label: "OpenAI — GPT-4o mini" },
+  { value: "gemini-2.0-flash", label: "Google — Gemini 2.0 Flash" },
+  { value: "gemini-1.5-pro", label: "Google — Gemini 1.5 Pro" },
+  { value: "claude-sonnet-4-6", label: "Anthropic — Claude Sonnet 4.6" },
+  { value: "claude-haiku-4-5-20251001", label: "Anthropic — Claude Haiku 4.5" },
+];
+
+export async function startBot04(model: SupportedModel): Promise<ModelBotSession> {
+  const res = await fetch(
+    `${BASE}/api/04/start?model=${encodeURIComponent(model)}`,
+    { method: "POST" }
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to start bot: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+export async function stopBot04(room_url: string): Promise<void> {
+  await fetch(`${BASE}/api/04/stop?room_url=${encodeURIComponent(room_url)}`, {
+    method: "POST",
+  });
+}

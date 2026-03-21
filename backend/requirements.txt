@@ -2,7 +2,7 @@ fastapi
 uvicorn[standard]
 python-dotenv
 aiohttp
-pipecat-ai[daily,openai,cartesia,silero]
+pipecat-ai[daily,openai,cartesia,silero,google,anthropic]
 google-api-python-client
 google-auth
 firebase-admin

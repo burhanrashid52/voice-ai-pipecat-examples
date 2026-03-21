@@ -337,11 +337,12 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [x] Write `backend/examples/03_observers_ui/WALKTHROUGH.md`: observer pattern, Firebase write, frontend listener, data flow diagram
 
 #### Example 04: Model Switching
-- [ ] Implement backend (`backend/examples/04_model_switching/`)
-- [ ] Implement web-app model dropdown
+- [x] Implement backend (`backend/examples/04_model_switching/`)
+- [x] Implement web-app model dropdown
 - [ ] Implement mobile-app model dropdown
 - [ ] Verify: selecting different models works, bot responds with chosen LLM
 - [ ] Update `README.md`: add Example 04 setup (Gemini, Anthropic keys)
+- [x] Write `backend/examples/04_model_switching/WALKTHROUGH.md`: LLM factory pattern, provider selection, data flow diagram
 
 #### Example 05: WebSocket Transport — Flutter App
 - [ ] Implement backend (`backend/examples/05_websocket_flutter/`)
