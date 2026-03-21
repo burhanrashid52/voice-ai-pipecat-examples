@@ -104,3 +104,28 @@ export async function stopBot04(room_url: string): Promise<void> {
     method: "POST",
   });
 }
+
+// ---------------------------------------------------------------------------
+// Example 05 — WebSocket Transport (always-on)
+// ---------------------------------------------------------------------------
+
+export interface WebSocketBotInfo {
+  ws_url: string;
+  session_id: string;
+}
+
+export async function getBot05Info(): Promise<WebSocketBotInfo> {
+  const res = await fetch(`${BASE}/api/05/info`);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch bot info: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+export async function resetBot05(): Promise<WebSocketBotInfo> {
+  const res = await fetch(`${BASE}/api/05/reset`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`Failed to reset bot: ${await res.text()}`);
+  }
+  return res.json();
+}

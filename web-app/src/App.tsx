@@ -3,12 +3,14 @@ import DailyRoom from "./components/DailyRoom";
 import CalendarBot from "./components/CalendarBot";
 import ObserversUI, { TranscriptPanel, type Message } from "./components/ObserversUI";
 import ModelSwitching from "./components/ModelSwitching";
+import WebSocketFlutter, { WebSocketTranscriptPanel } from "./components/WebSocketFlutter";
 
 const EXAMPLES = [
   { id: "01", label: "01 — Basic Daily.co Bot" },
   { id: "02", label: "02 — Tool Chain: Google Calendar" },
   { id: "03", label: "03 — Observers: Live Transcript" },
   { id: "04", label: "04 — Model Switching" },
+  { id: "05", label: "05 — WebSocket Transport" },
 ];
 
 function App() {
@@ -39,9 +41,12 @@ function App() {
         </nav>
       </aside>
 
-      {/* Transcript panel — only visible for Example 03, placed between sidebar and main */}
+      {/* Transcript panel — visible for Examples 03 and 05, placed between sidebar and main */}
       {activeExample === "03" && (
         <TranscriptPanel messages={transcriptMessages} />
+      )}
+      {activeExample === "05" && (
+        <WebSocketTranscriptPanel messages={transcriptMessages} />
       )}
 
       {/* Main content */}
@@ -52,6 +57,9 @@ function App() {
           <ObserversUI onMessages={setTranscriptMessages} />
         )}
         {activeExample === "04" && <ModelSwitching />}
+        {activeExample === "05" && (
+          <WebSocketFlutter onMessages={setTranscriptMessages} />
+        )}
       </main>
     </div>
   );

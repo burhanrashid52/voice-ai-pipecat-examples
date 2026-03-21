@@ -37,10 +37,18 @@ pipecate-demo-examples/
 │   ├── pubspec.yaml
 │   ├── lib/
 │   │   ├── main.dart
-│   │   ├── services/           # Firebase, API clients (shared logic)
-│   │   ├── screens/            # Per-example screens
+│   │   ├── proto/
+│   │   │   └── frames.pb.dart      # Hand-written Pipecat protobuf encoder/decoder
+│   │   ├── services/
+│   │   │   ├── pipecat_websocket.dart  # WebSocket + audio I/O service
+│   │   │   └── firebase_transcript.dart # Firebase Realtime DB listener
+│   │   ├── screens/
+│   │   │   ├── home_screen.dart    # Example list
+│   │   │   └── websocket_screen.dart   # Example 05 UI
 │   │   └── widgets/
-│   └── firebase_options.dart
+│   │       └── waveform_widget.dart    # Animated bar waveform
+│   ├── android/
+│   └── ios/
 ├── .env.example
 ├── PLAN.md
 └── README.md
@@ -345,13 +353,14 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [x] Write `backend/examples/04_model_switching/WALKTHROUGH.md`: LLM factory pattern, provider selection, data flow diagram
 
 #### Example 05: WebSocket Transport — Flutter App
-- [ ] Implement backend (`backend/examples/05_websocket_flutter/`)
-- [ ] Implement mobile-app WebSocket audio (bidirectional)
-- [ ] Implement mobile-app audio waveform animations
-- [ ] Implement mobile-app Firebase transcript
-- [ ] Implement web-app equivalent (if applicable)
+- [x] Implement backend (`backend/examples/05_websocket_flutter/`)
+- [x] Implement mobile-app WebSocket audio (bidirectional) — `mobile-app/lib/services/pipecat_websocket.dart`
+- [x] Implement mobile-app audio waveform animations — `mobile-app/lib/widgets/waveform_widget.dart`
+- [x] Implement mobile-app Firebase transcript — `mobile-app/lib/services/firebase_transcript.dart`
+- [x] Implement web-app support (ws_url display + Firebase transcript panel)
 - [ ] Verify: full voice conversation over WebSocket from Flutter
 - [ ] Update `README.md`: add Example 05 setup
+- [x] Write `backend/examples/05_websocket_flutter/WALKTHROUGH.md`: transport swap, protobuf wire format, Flutter audio flow, data flow diagram
 
 #### Example 06: Recall.ai — Meeting Bot
 - [ ] Implement backend (`backend/examples/06_recall_meeting/`)

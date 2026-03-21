@@ -1,0 +1,13 @@
+{
+  "backend_url": "http://192.168.x.x:7860",
+
+  "firebase_android_api_key": "YOUR_ANDROID_API_KEY",
+  "firebase_android_app_id": "1:YOUR_PROJECT_NUMBER:android:YOUR_APP_HASH",
+  "firebase_ios_api_key": "YOUR_IOS_API_KEY",
+  "firebase_ios_app_id": "1:YOUR_PROJECT_NUMBER:ios:YOUR_APP_HASH",
+  "firebase_ios_bundle_id": "com.example.yourapp",
+  "firebase_messaging_sender_id": "YOUR_PROJECT_NUMBER",
+  "firebase_project_id": "your-firebase-project-id",
+  "firebase_database_url": "https://your-firebase-project-id-default-rtdb.firebaseio.com",
+  "firebase_storage_bucket": "your-firebase-project-id.firebasestorage.app"
+}

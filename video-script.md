@@ -216,14 +216,16 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ### Step 7b: Code Walkthrough
 **Talk track:**
-- "On the backend, we swap `DailyTransport` for `WebSocketServerTransport`. That's a one-line change."
+- "On the backend, we swap `DailyTransport` for `WebsocketServerTransport`. That's a one-line change in the pipeline."
+- "We also add a `ProtobufFrameSerializer` — that's how Pipecat encodes audio frames as binary Protocol Buffer messages over the wire. The Flutter app uses the same protobuf schema."
+- "The bot spawns its own WebSocket server on a dedicated port. The web UI shows you the `ws://` URL and session ID to paste into the Flutter app."
 - "The Flutter app does two things over WebSocket:"
-  - "Captures microphone audio and streams raw audio frames to the server"
-  - "Receives TTS audio frames back and plays them on the speaker"
-- "We also have animations — a waveform pulse when you're speaking, and another when the bot is responding."
-- "And the Firebase transcript works exactly the same — same observer, same listener."
+  - "Captures microphone audio and encodes it as `InputAudioRawFrame` protobuf messages, streamed to the server"
+  - "Receives `OutputAudioRawFrame` protobuf messages back and plays the audio on the device speaker"
+- "We have animations — a waveform pulse when you're speaking, and another when the bot is responding."
+- "And the Firebase transcript works exactly the same — same `FirebaseTranscriptObserver`, same frontend listener."
 
-**Show:** Backend transport swap, Flutter WebSocket code, animation widgets.
+**Show:** `bot.py` transport swap (highlight the single constructor change), `WebsocketServerParams` with `ProtobufFrameSerializer`, `app.py` `/api/05/start` (port allocation, no Daily room), web UI showing `ws_url`, Flutter WebSocket + audio code, animation widgets.
 
 ### Step 7c: Live Demo
 **Talk track:**

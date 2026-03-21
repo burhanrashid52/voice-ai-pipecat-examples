@@ -27,3 +27,4 @@ mobile-app/.flutter-plugins-dependencies
 .vscode/
 *.swp
 .DS_Store
+/mobile-app/assets/config.json
