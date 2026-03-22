@@ -21,8 +21,9 @@ pipecate-demo-examples/
 │       ├── 05_websocket_flutter/
 │       ├── 06_recall_meeting/
 │       ├── 07_avatar_tavus/
-│       ├── 08_avatar_heygen/
-│       └── 09_advanced/
+│       ├── 08_avatar_tavus_webrtc/
+│       ├── 09_avatar_heygen/
+│       └── 10_advanced/
 ├── shared/                     # Shared config across web & mobile
 │   └── firebase_config.json    # Firebase project config (Realtime DB, etc.)
 ├── web-app/               # React web app
@@ -171,21 +172,13 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 
 ---
 
-### Example 07: Human Avatar — Tavus
-**Goal:** Add a realistic video avatar using Tavus CVI. Show two approaches: easy (Daily.co) and custom (WebRTC).
+### Example 07: Human Avatar — Tavus (iframe)
+**Goal:** Add a realistic video avatar using Tavus CVI — easy path. Embed the Tavus conversation in an iframe; Tavus handles all WebRTC and UI internally.
 
-**Part A — Easy path with Daily.co:**
-- Use `TavusVideoService` in the pipeline with Daily transport
-- TTS audio is sent to Tavus, which returns synchronized avatar video
-- The avatar appears in the Daily room as a video participant
-- Minimal code change from previous examples
-
-**Part B — Custom WebRTC approach:**
-- Show how to set up a custom WebRTC connection to Tavus without Daily
-- Web app handles the WebRTC peer connection directly
-- **Web app frontend changes:** WebRTC video element, connection setup UI, ICE candidate handling
-
-- **What we show:** Tavus works out of the box with Daily, but you can also go custom with WebRTC for full control
+- Use `TavusTransport` in the Pipecat pipeline — no Daily room needed
+- Backend calls Tavus API to create a conversation, spawns bot, returns `conversation_url`
+- Frontend embeds `conversation_url` in an `<iframe>` — avatar appears, user speaks directly
+- **What we show:** One transport swap (`DailyTransport` → `TavusTransport`) adds a full video avatar with minimal frontend code
 
 **🔑 New keys to set up:**
 | Key | Where to get it |
@@ -193,11 +186,24 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 | `TAVUS_API_KEY` | [Tavus Dashboard](https://platform.tavus.io) → API Keys |
 | `TAVUS_REPLICA_ID` | Tavus Dashboard → Replicas → select or create a replica → copy ID |
 
-*Reuses from earlier:* `DAILY_API_KEY`, `OPENAI_API_KEY`, `CARTESIA_API_KEY`, Firebase config
+*Reuses from earlier:* `OPENAI_API_KEY`, `CARTESIA_API_KEY`
 
 ---
 
-### Example 08: Human Avatar — HeyGen
+### Example 08: Human Avatar — Tavus (Custom WebRTC)
+**Goal:** Same Tavus avatar as Example 07, but join the underlying Daily.co room programmatically using `@daily-co/daily-js` instead of an iframe.
+
+- Same `bot.py` pipeline as Example 07 — only the frontend integration changes
+- Use `Daily.createCallObject()` (headless, no iframe) to join the `tavus.daily.co/…` room
+- Subscribe to the `"track-started"` event → render the avatar's video track in a `<video>` element
+- Connection info strip logs each WebRTC step: SDP offer/answer, ICE, track subscription
+- **What we show:** Tavus rooms are Daily.co rooms; `daily-js` exposes the WebRTC lifecycle as JavaScript events, giving full UI control — no Tavus chrome, no iframe sandbox
+
+**🔑 No new keys needed.** Reuses `TAVUS_API_KEY`, `TAVUS_REPLICA_ID`, `OPENAI_API_KEY`, `CARTESIA_API_KEY`
+
+---
+
+### Example 09: Human Avatar — HeyGen
 **Goal:** Show that Pipecat supports other avatar providers too. Explained in the video (code walkthrough) but **not live-demoed** — no web-app/mobile-app UI. Backend sample code only.
 
 - Use `HeyGenVideoService` / `HeyGenTransport`
@@ -213,7 +219,7 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 
 ---
 
-### Example 09: Advanced Use Cases
+### Example 10: Advanced Use Cases
 **Goal:** Standalone sample code showcasing production-grade patterns. Explained in the video (code walkthrough) but **not live-demoed** — no frontend/mobile UI, no running demo. Reference implementations for developers to explore on their own.
 
 **🔑 No new keys needed.** All keys from previous examples are reused.
@@ -272,15 +278,15 @@ Both frontends consume the same:
 
 | Service | Used In | Purpose |
 |---------|---------|---------|
-| Daily.co | 01, 02, 03, 04, 07, 08 | WebRTC transport |
+| Daily.co | 01, 02, 03, 04 | WebRTC transport |
 | OpenAI | All | LLM (GPT-4o) + STT (Whisper) |
-| Google Gemini | 04, 09 | Alternate LLM |
+| Google Gemini | 04, 10 | Alternate LLM |
 | Cartesia or ElevenLabs | All | TTS |
 | Google Calendar API | 02 | Tool chain demo |
 | Firebase Realtime DB | 03 | Real-time UI updates via observers |
-| Recall.ai | 06, 09c | Meeting bot API |
-| Tavus | 07 | Video avatar |
-| HeyGen | 08 | Video avatar |
+| Recall.ai | 06, 10c | Meeting bot API |
+| Tavus | 07, 08 | Video avatar (iframe + custom WebRTC) |
+| HeyGen | 09 | Video avatar |
 
 ---
 
@@ -291,8 +297,8 @@ Both frontends consume the same:
 | **Phase 1 — Core** | 01 Basic, 02 Tool Chain, 03 Observers | Foundation: Daily.co works → make it useful → see what's happening |
 | **Phase 2 — Models** | 04 Model Switching | Show LLM flexibility |
 | **Phase 3 — Inputs** | 05 WebSocket/Flutter, 06 Recall | Show transport flexibility |
-| **Phase 4 — Avatars** | 07 Tavus, 08 HeyGen | Visual wow factor |
-| **Phase 5 — Advanced** | 09a-d | Production patterns |
+| **Phase 4 — Avatars** | 07 Tavus iframe, 08 Tavus WebRTC, 09 HeyGen | Visual wow factor + WebRTC deep-dive |
+| **Phase 5 — Advanced** | 10a-d | Production patterns |
 
 ---
 
@@ -306,11 +312,12 @@ Both frontends consume the same:
 6. **Example 04** (2 min) — "What if I want a different model?" — select from a dropdown, bot uses that LLM
 7. **Example 05** (3 min) — "What about mobile?" — Flutter app with bidirectional WebSocket audio, waveform animations, Firebase transcript
 8. **Example 06** (3 min) — "What about existing meetings?" — Recall.ai bot joins a Zoom/Meet call
-9. **Example 07** (3 min) — "What about a human face?" — Tavus avatar via Daily.co (easy path), then custom WebRTC (advanced)
-10. **Example 08-09** (3 min) — Code walkthrough only — HeyGen as an alternative avatar provider, plus advanced patterns (multi-model routing, travel agent, producer/consumer)
-11. **Outro** (1 min) — Recap + links
+9. **Example 07** (2 min) — "What about a human face?" — Tavus avatar, iframe embed, one transport swap
+10. **Example 08** (2 min) — "What if I want full control?" — same avatar, join via daily-js, custom `<video>` element
+11. **Example 09-10** (3 min) — Code walkthrough only — HeyGen as an alternative avatar provider, plus advanced patterns (multi-model routing, travel agent, producer/consumer)
+12. **Outro** (1 min) — Recap + links
 
-**Total estimated video:** ~27 minutes
+**Total estimated video:** ~28 minutes
 
 ---
 
@@ -370,23 +377,28 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [ ] Update `README.md`: add Example 06 setup (Recall API key)
 - [x] Write `backend/examples/06_recall_meeting/WALKTHROUGH.md`: Recall architecture, WebsocketClientTransport, polling flow, data flow diagram
 
-#### Example 07: Human Avatar — Tavus
-- [x] Implement backend — Part A: Daily.co + Tavus (`backend/examples/07_avatar_tavus/`)
-- [ ] Implement backend — Part B: Custom WebRTC + Tavus
-- [x] Implement web-app: Daily.co iframe (Part A)
-- [ ] Implement web-app: custom WebRTC video UI (Part B)
+#### Example 07: Human Avatar — Tavus (iframe)
+- [x] Implement backend (`backend/examples/07_avatar_tavus/bot.py`, `/api/07/start`, `/api/07/stop`)
+- [x] Implement web-app: iframe embed — `web-app/src/components/TavusAvatar.tsx`
 - [ ] Implement mobile-app support
-- [ ] Verify Part A: avatar appears and speaks in Daily room
-- [ ] Verify Part B: avatar works via custom WebRTC connection
-- [x] Write `backend/examples/07_avatar_tavus/WALKTHROUGH.md`: architecture diagram, TavusVideoService pipeline pattern, persona_id explanation
-- [ ] Update `README.md`: add Example 07 setup (Tavus keys, both approaches)
+- [ ] Verify: avatar appears and speaks in iframe
+- [x] Write `backend/examples/07_avatar_tavus/WALKTHROUGH.md`
+- [ ] Update `README.md`: add Example 07 setup (Tavus keys)
 
-#### Example 08: Human Avatar — HeyGen (code only)
-- [ ] Implement backend sample (`backend/examples/08_avatar_heygen/`)
+#### Example 08: Human Avatar — Tavus (Custom WebRTC)
+- [x] Implement backend (`backend/examples/08_avatar_tavus_webrtc/bot.py`, `/api/08/start`, `/api/08/stop`)
+- [x] Implement web-app: daily-js headless join, custom `<video>` — `web-app/src/components/TavusAvatarWebRTC.tsx`
+- [ ] Implement mobile-app support
+- [ ] Verify: avatar video track renders in custom `<video>` element
+- [ ] Write `backend/examples/08_avatar_tavus_webrtc/WALKTHROUGH.md`
+- [ ] Update `README.md`: add Example 08 description
+
+#### Example 09: Human Avatar — HeyGen (code only)
+- [ ] Implement backend sample (`backend/examples/09_avatar_heygen/`)
 - [ ] Verify: sample runs standalone
-- [ ] Update `README.md`: add Example 08 description and HeyGen key setup
+- [ ] Update `README.md`: add Example 09 description and HeyGen key setup
 
-#### Example 09: Advanced Use Cases (code only)
-- [ ] Implement backend samples (`backend/examples/09_advanced/`)
+#### Example 10: Advanced Use Cases (code only)
+- [ ] Implement backend samples (`backend/examples/10_advanced/`)
 - [ ] Verify: each sample runs standalone
-- [ ] Update `README.md`: add Example 09 description and code walkthrough notes
+- [ ] Update `README.md`: add Example 10 description and code walkthrough notes

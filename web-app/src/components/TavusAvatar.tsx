@@ -33,8 +33,10 @@ export default function TavusAvatar() {
         Example 07 — Human Avatar: Tavus CVI
       </h2>
       <p className="text-sm text-gray-500 mb-8">
-        A talking video avatar powered by Tavus CVI. Click Start — the avatar will appear
-        in the frame below. Speak and it will respond with synchronized video and voice.
+        A talking video avatar powered by Tavus CVI. The backend uses{" "}
+        <code className="text-violet-400">TavusTransport</code> — no Daily room needed. Tavus
+        creates the conversation room internally; we embed the{" "}
+        <code className="text-violet-400">conversation_url</code> in an iframe.
       </p>
 
       {status === "idle" && (

@@ -334,6 +334,74 @@ async def stop_bot_07(conversation_id: str):
 
 
 # ---------------------------------------------------------------------------
+# Example 08 — Human Avatar with Tavus CVI — Custom WebRTC (daily-js)
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/08/start")
+async def start_bot_08():
+    """Create a Tavus conversation for the custom WebRTC demo (Example 08).
+
+    Same pipeline as Example 07 — creates a Tavus conversation and spawns
+    the same bot.py. The difference is on the frontend: instead of embedding
+    the conversation_url in an iframe, the web app uses @daily-co/daily-js
+    to join the underlying Daily.co room programmatically, giving full
+    control over the video UI (custom <video> element, no Tavus chrome).
+    """
+    tavus_api_key = os.environ["TAVUS_API_KEY"]
+    replica_id = os.environ["TAVUS_REPLICA_ID"]
+    persona_id = os.environ.get("TAVUS_PERSONA_ID", "pipecat-stream")
+
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            "https://tavusapi.com/v2/conversations",
+            headers={"x-api-key": tavus_api_key, "Content-Type": "application/json"},
+            json={"replica_id": replica_id, "persona_id": persona_id},
+        ) as resp:
+            if not resp.ok:
+                body = await resp.text()
+                raise HTTPException(status_code=resp.status, detail=f"Tavus error: {body}")
+            data = await resp.json()
+
+    conversation_id = data["conversation_id"]
+    conversation_url = data["conversation_url"]
+
+    bot_script = os.path.join(
+        os.path.dirname(__file__), "examples", "08_avatar_tavus_webrtc", "bot.py"
+    )
+    bot_env = {**os.environ, "TAVUS_SAMPLE_ROOM_URL": conversation_url}
+    proc = subprocess.Popen(
+        [sys.executable, bot_script, "-c", conversation_url],
+        cwd=os.path.dirname(__file__),
+        env=bot_env,
+    )
+    _bot_procs[f"08:{conversation_id}"] = proc
+
+    return JSONResponse({"conversation_id": conversation_id, "conversation_url": conversation_url})
+
+
+@app.post("/api/08/stop")
+async def stop_bot_08(conversation_id: str):
+    """Terminate the custom WebRTC Tavus bot and end the conversation."""
+    proc = _bot_procs.pop(f"08:{conversation_id}", None)
+    if proc:
+        proc.terminate()
+
+    tavus_api_key = os.environ.get("TAVUS_API_KEY", "")
+    if tavus_api_key and conversation_id:
+        async with aiohttp.ClientSession() as session:
+            try:
+                await session.post(
+                    f"https://tavusapi.com/v2/conversations/{conversation_id}/end",
+                    headers={"x-api-key": tavus_api_key},
+                )
+            except Exception:
+                pass
+
+    return JSONResponse({"stopped": True})
+
+
+# ---------------------------------------------------------------------------
 # Example 06 — Recall.ai Meeting Bot
 #
 # How Recall.ai audio I/O works (per docs.recall.ai):

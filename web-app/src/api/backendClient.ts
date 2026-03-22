@@ -129,6 +129,24 @@ export async function stopBot07(conversation_id: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Example 08 — Human Avatar: Tavus CVI — Custom WebRTC (daily-js)
+// ---------------------------------------------------------------------------
+
+export async function startBot08(): Promise<TavusSession> {
+  const res = await fetch(`${BASE}/api/08/start`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`Failed to start Tavus WebRTC bot: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+export async function stopBot08(conversation_id: string): Promise<void> {
+  await fetch(`${BASE}/api/08/stop?conversation_id=${encodeURIComponent(conversation_id)}`, {
+    method: "POST",
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Example 06 — Recall.ai Meeting Bot
 // ---------------------------------------------------------------------------
 

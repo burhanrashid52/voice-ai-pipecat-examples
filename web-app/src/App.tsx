@@ -6,6 +6,7 @@ import ModelSwitching from "./components/ModelSwitching";
 import WebSocketFlutter, { WebSocketTranscriptPanel } from "./components/WebSocketFlutter";
 import RecallMeeting, { RecallTranscriptPanel } from "./components/RecallMeeting";
 import TavusAvatar from "./components/TavusAvatar";
+import TavusAvatarWebRTC from "./components/TavusAvatarWebRTC";
 
 const EXAMPLES = [
   { id: "01", label: "01 — Basic Daily.co Bot" },
@@ -14,7 +15,8 @@ const EXAMPLES = [
   { id: "04", label: "04 — Model Switching" },
   { id: "05", label: "05 — WebSocket Transport" },
   { id: "06", label: "06 — Recall.ai: Meeting Bot" },
-  { id: "07", label: "07 — Avatar: Tavus CVI" },
+  { id: "07", label: "07 — Avatar: Tavus (iframe)" },
+  { id: "08", label: "08 — Avatar: Tavus (WebRTC)" },
 ];
 
 function App() {
@@ -71,6 +73,7 @@ function App() {
           <RecallMeeting onMessages={setTranscriptMessages} />
         )}
         {activeExample === "07" && <TavusAvatar />}
+        {activeExample === "08" && <TavusAvatarWebRTC />}
       </main>
     </div>
   );

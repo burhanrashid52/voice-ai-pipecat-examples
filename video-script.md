@@ -282,9 +282,9 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 9. Example 07: Human Avatar — Tavus (3 min)
+## 9. Example 07: Human Avatar — Tavus (iframe) (2 min)
 
-**On screen:** Code editor + Daily room with avatar / custom WebRTC view
+**On screen:** Web app → Example 07 + `TavusAvatar.tsx` + `bot.py`
 
 ### Step 9a: New API Keys
 **Talk track:**
@@ -296,66 +296,86 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** Tavus dashboard, replica selection.
 
-### Step 9b: Part A — Easy Path with Daily.co
+### Step 9b: Code Walkthrough
 **Talk track:**
-- "The easiest way: add `TavusVideoService` to your existing Daily pipeline."
-- "TTS audio goes to Tavus, Tavus generates synchronized video of the avatar speaking, and it appears in the Daily room as a video participant."
-- "Minimal code change from our earlier examples."
+- "`TavusTransport` replaces `DailyTransport` — that's the only pipeline change. No Daily room needed; Tavus creates the conversation room internally."
+- "The backend calls the Tavus API, gets back a `conversation_url`, and passes it to the bot. The frontend embeds it in a plain `<iframe>`."
+- "Tavus handles WebRTC, video rendering, and UI entirely inside the iframe. One transport swap, full video avatar."
 
-**Show:** Code diff — just the TavusVideoService addition.
+**Show:** `bot.py` transport swap, backend route creating the Tavus conversation, `TavusAvatar.tsx` iframe embed.
 
-### Step 9c: Part A Live Demo
+### Step 9c: Live Demo
 **Talk track:**
-- "Let's run it. Here's our Daily room..."
-- Avatar appears as a video participant
+- "Let's run it..."
+- Click "Start Avatar" — avatar appears inside the iframe after ~5–10 seconds
 - Have a conversation — avatar speaks with lip sync
-- "A realistic human avatar, speaking in real-time, with just a few lines of code."
+- "A realistic human avatar, in real-time, with just a few lines of code."
 
-**Show:** Daily room with Tavus avatar, live conversation.
-
-### Step 9d: Part B — Custom WebRTC
-**Talk track:**
-- "But what if you don't want to use Daily? You can set up a custom WebRTC connection to Tavus directly."
-- "On the web app, we handle the WebRTC peer connection ourselves — video element, ICE candidates, the works."
-- "More control, more code — but same result."
-
-**Show:** Custom WebRTC code, web app with embedded video element, brief demo.
+**Show:** Web app Example 07, live conversation with Tavus avatar in iframe.
 
 ---
 
-## 10. Examples 08-09: Code Walkthrough (3 min)
+## 10. Example 08: Human Avatar — Tavus (Custom WebRTC) (2 min)
+
+**On screen:** Web app → Example 08 + `TavusAvatarWebRTC.tsx`
+
+### Step 10a: The Difference
+**Talk track:**
+- "The Tavus `conversation_url` is actually a Daily.co room — `tavus.daily.co/...`. Example 07 put it in an iframe. Now let's own the video element ourselves."
+- "We use `@daily-co/daily-js` to join that room headlessly — no iframe, no Daily UI. When the avatar's video track becomes active, we attach it to a plain `<video>` element."
+- "Same Pipecat bot, same Tavus conversation. Only the frontend changes."
+
+**On-screen notes:**
+- `Daily.createCallObject()` — headless, no iframe
+- `.join({ url: conversation_url })` — joins the Tavus Daily.co room
+- `"track-started"` event → `new MediaStream([track])` → `<video ref={videoRef}>`
+- Connection info strip exposes each WebRTC step live
+
+### Step 10b: Live Demo
+**Talk track:**
+- "Watch the connection info strip as it joins..."
+- SDP exchange → ICE → avatar participant joins → video track active
+- Avatar appears in the custom `<video>` element
+- Have a conversation
+- "Full UI control — no Tavus chrome, no iframe sandbox restrictions."
+
+**Show:** Web app Example 08, connection info strip, custom `<video>` element, live conversation.
+
+---
+
+## 11. Examples 09-10: Code Walkthrough (3 min)
 
 **On screen:** Code editor only — no live demos
 
-### Step 10a: HeyGen Avatar (Example 08)
+### Step 11a: HeyGen Avatar (Example 09)
 **Talk track:**
 - "We just saw Tavus. But Pipecat also supports HeyGen as an avatar provider."
-- "The code looks almost identical — you swap `TavusVideoService` for `HeyGenVideoService`, update the API key, and you're done."
+- "The code looks almost identical — you swap `TavusTransport` for `HeyGenTransport`, update the API key, and you're done."
 - "I'm not going to run this live, but here's the code side by side so you can see how modular Pipecat is."
 - "If you want to try it, you'll need a HeyGen API key from app.heygen.com."
 
 **Show:** Side-by-side code comparison of Tavus vs HeyGen setup.
 
-### Step 10b: Advanced Use Cases (Example 09)
+### Step 11b: Advanced Use Cases (Example 10)
 **Talk track:**
 - "Finally, let me show you some advanced patterns you can build with Pipecat. These are all in the repo as standalone samples."
 
-**9b-i: Multi-Model Customer Support Agent**
+**10b-i: Multi-Model Customer Support Agent**
 - "Here's a customer support bot that routes simple questions to a fast, cheap model and complex questions to a powerful one. It uses `LLMSwitcher` with automatic classification."
 
 **Show:** Routing logic code.
 
-**9b-ii: Travel Agent**
+**10b-ii: Travel Agent**
 - "Here's a travel agent that combines multiple tools — calendar, flight search, hotel search — in a multi-turn conversation."
 
 **Show:** Multi-tool registration code.
 
-**9b-iii: Recall + Map Visualization**
+**10b-iii: Recall + Map Visualization**
 - "This one joins a meeting via Recall, extracts location mentions from the conversation, and plots them on a live map."
 
 **Show:** Location extraction + map rendering code.
 
-**9b-iv: Producer/Consumer**
+**10b-iv: Producer/Consumer**
 - "And this one shows how to scale — one producer pipeline feeding frames to multiple consumer pipelines. Useful for broadcasting or multi-tenant setups."
 
 **Show:** Producer/consumer architecture code.
@@ -365,7 +385,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 11. Outro (1 min)
+## 12. Outro (1 min)
 
 **On screen:** Repo landing page / summary slide
 
