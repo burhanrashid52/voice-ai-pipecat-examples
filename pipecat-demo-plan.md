@@ -371,12 +371,14 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [x] Write `backend/examples/06_recall_meeting/WALKTHROUGH.md`: Recall architecture, WebsocketClientTransport, polling flow, data flow diagram
 
 #### Example 07: Human Avatar — Tavus
-- [ ] Implement backend — Part A: Daily.co + Tavus (`backend/examples/07_avatar_tavus/`)
+- [x] Implement backend — Part A: Daily.co + Tavus (`backend/examples/07_avatar_tavus/`)
 - [ ] Implement backend — Part B: Custom WebRTC + Tavus
-- [ ] Implement web-app: Daily.co iframe (Part A) + custom WebRTC video UI (Part B)
+- [x] Implement web-app: Daily.co iframe (Part A)
+- [ ] Implement web-app: custom WebRTC video UI (Part B)
 - [ ] Implement mobile-app support
 - [ ] Verify Part A: avatar appears and speaks in Daily room
 - [ ] Verify Part B: avatar works via custom WebRTC connection
+- [x] Write `backend/examples/07_avatar_tavus/WALKTHROUGH.md`: architecture diagram, TavusVideoService pipeline pattern, persona_id explanation
 - [ ] Update `README.md`: add Example 07 setup (Tavus keys, both approaches)
 
 #### Example 08: Human Avatar — HeyGen (code only)

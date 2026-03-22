@@ -264,6 +264,76 @@ async def stop_bot_04(room_url: str):
 
 
 # ---------------------------------------------------------------------------
+# Example 07 — Human Avatar with Tavus CVI
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/07/start")
+async def start_bot_07():
+    """Create a Tavus conversation and spawn the bot subprocess.
+
+    No Daily room needed — TavusTransport handles the room internally.
+    The conversation_url returned to the frontend is opened directly by the user.
+    """
+    tavus_api_key = os.environ["TAVUS_API_KEY"]
+    replica_id = os.environ["TAVUS_REPLICA_ID"]
+    persona_id = os.environ.get("TAVUS_PERSONA_ID", "pipecat-stream")
+
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            "https://tavusapi.com/v2/conversations",
+            headers={"x-api-key": tavus_api_key, "Content-Type": "application/json"},
+            json={"replica_id": replica_id, "persona_id": persona_id},
+        ) as resp:
+            if not resp.ok:
+                body = await resp.text()
+                raise HTTPException(status_code=resp.status, detail=f"Tavus error: {body}")
+            data = await resp.json()
+
+    conversation_id = data["conversation_id"]
+    conversation_url = data["conversation_url"]
+
+    bot_script = os.path.join(
+        os.path.dirname(__file__), "examples", "07_avatar_tavus", "bot.py"
+    )
+
+    # Pass the already-created conversation URL to the bot via TAVUS_SAMPLE_ROOM_URL.
+    # TavusTransport checks this env var and skips creating a second conversation,
+    # so only one Tavus conversation is created total.
+    bot_env = {**os.environ, "TAVUS_SAMPLE_ROOM_URL": conversation_url}
+
+    proc = subprocess.Popen(
+        [sys.executable, bot_script, "-c", conversation_url],
+        cwd=os.path.dirname(__file__),
+        env=bot_env,
+    )
+    _bot_procs[conversation_id] = proc
+
+    return JSONResponse({"conversation_id": conversation_id, "conversation_url": conversation_url})
+
+
+@app.post("/api/07/stop")
+async def stop_bot_07(conversation_id: str):
+    """Terminate the Tavus avatar bot and end the Tavus conversation."""
+    proc = _bot_procs.pop(conversation_id, None)
+    if proc:
+        proc.terminate()
+
+    tavus_api_key = os.environ.get("TAVUS_API_KEY", "")
+    if tavus_api_key and conversation_id:
+        async with aiohttp.ClientSession() as session:
+            try:
+                await session.post(
+                    f"https://tavusapi.com/v2/conversations/{conversation_id}/end",
+                    headers={"x-api-key": tavus_api_key},
+                )
+            except Exception:
+                pass
+
+    return JSONResponse({"stopped": True})
+
+
+# ---------------------------------------------------------------------------
 # Example 06 — Recall.ai Meeting Bot
 #
 # How Recall.ai audio I/O works (per docs.recall.ai):

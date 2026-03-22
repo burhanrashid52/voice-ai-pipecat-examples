@@ -106,6 +106,29 @@ export async function stopBot04(room_url: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Example 07 — Human Avatar with Tavus CVI
+// ---------------------------------------------------------------------------
+
+export interface TavusSession {
+  conversation_id: string;
+  conversation_url: string;
+}
+
+export async function startBot07(): Promise<TavusSession> {
+  const res = await fetch(`${BASE}/api/07/start`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`Failed to start Tavus bot: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+export async function stopBot07(conversation_id: string): Promise<void> {
+  await fetch(`${BASE}/api/07/stop?conversation_id=${encodeURIComponent(conversation_id)}`, {
+    method: "POST",
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Example 06 — Recall.ai Meeting Bot
 // ---------------------------------------------------------------------------
 
