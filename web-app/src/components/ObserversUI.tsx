@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDatabase, ref, onValue, off, DataSnapshot } from "firebase/database";
 import {
-  startBot03,
-  stopBot03,
+  startTranscriptBot,
+  stopTranscriptBot,
   type ObserverBotSession,
 } from "../api/backendClient";
 
@@ -124,7 +124,7 @@ export default function ObserversUI({
     setStatus("loading");
     onMessages([]);
     try {
-      const s = await startBot03();
+      const s = await startTranscriptBot();
       setSession(s);
       setStatus("active");
     } catch (e) {
@@ -134,7 +134,7 @@ export default function ObserversUI({
   };
 
   const handleStop = async () => {
-    if (session) await stopBot03(session.room_url);
+    if (session) await stopTranscriptBot(session.room_url);
     setSession(null);
     setStatus("idle");
     onMessages([]);

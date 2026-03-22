@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState } from "react";
 import Daily from "@daily-co/daily-js";
 import type { DailyCall, DailyParticipant } from "@daily-co/daily-js";
-import { startBot08, stopBot08, type TavusSession } from "../api/backendClient";
+import { startAvatarWebRTC, stopAvatarWebRTC, type TavusSession } from "../api/backendClient";
 
 type Status = "idle" | "loading" | "joining" | "active" | "error";
 
@@ -37,7 +37,7 @@ export default function TavusAvatarWebRTC() {
 
     let s: TavusSession;
     try {
-      s = await startBot08();
+      s = await startAvatarWebRTC();
       setSession(s);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unknown error");
@@ -121,7 +121,7 @@ export default function TavusAvatarWebRTC() {
       callRef.current.destroy();
       callRef.current = null;
     }
-    if (session) await stopBot08(session.conversation_id);
+    if (session) await stopAvatarWebRTC(session.conversation_id);
     setSession(null);
     setStatus("idle");
     setConnectionInfo(null);

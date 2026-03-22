@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
-  startBot04,
-  stopBot04,
+  startModelSwitchingBot,
+  stopModelSwitchingBot,
   MODEL_OPTIONS,
   type ModelBotSession,
   type SupportedModel,
@@ -19,7 +19,7 @@ export default function ModelSwitching() {
     setStatus("loading");
     setError(null);
     try {
-      const s = await startBot04(selectedModel);
+      const s = await startModelSwitchingBot(selectedModel);
       setSession(s);
       setStatus("active");
     } catch (e) {
@@ -29,7 +29,7 @@ export default function ModelSwitching() {
   };
 
   const handleStop = async () => {
-    if (session) await stopBot04(session.room_url);
+    if (session) await stopModelSwitchingBot(session.room_url);
     setSession(null);
     setStatus("idle");
   };

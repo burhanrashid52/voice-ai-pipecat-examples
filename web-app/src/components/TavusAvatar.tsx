@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { startBot07, stopBot07, type TavusSession } from "../api/backendClient";
+import { startAvatarIframe, stopAvatarIframe, type TavusSession } from "../api/backendClient";
 
 type Status = "idle" | "loading" | "active" | "error";
 
@@ -12,7 +12,7 @@ export default function TavusAvatar() {
     setStatus("loading");
     setError(null);
     try {
-      const s = await startBot07();
+      const s = await startAvatarIframe();
       setSession(s);
       setStatus("active");
     } catch (e) {
@@ -22,7 +22,7 @@ export default function TavusAvatar() {
   };
 
   const handleStop = async () => {
-    if (session) await stopBot07(session.conversation_id);
+    if (session) await stopAvatarIframe(session.conversation_id);
     setSession(null);
     setStatus("idle");
   };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import DailyRoom from "./components/DailyRoom";
 import CalendarBot from "./components/CalendarBot";
 import ObserversUI, { TranscriptPanel, type Message } from "./components/ObserversUI";
@@ -7,20 +7,20 @@ import WebSocketFlutter, { WebSocketTranscriptPanel } from "./components/WebSock
 import RecallMeeting, { RecallTranscriptPanel } from "./components/RecallMeeting";
 import TavusAvatar from "./components/TavusAvatar";
 import TavusAvatarWebRTC from "./components/TavusAvatarWebRTC";
+import { useState } from "react";
 
 const EXAMPLES = [
-  { id: "01", label: "01 — Basic Daily.co Bot" },
-  { id: "02", label: "02 — Tool Chain: Google Calendar" },
-  { id: "03", label: "03 — Observers: Live Transcript" },
-  { id: "04", label: "04 — Model Switching" },
-  { id: "05", label: "05 — WebSocket Transport" },
-  { id: "06", label: "06 — Recall.ai: Meeting Bot" },
-  { id: "07", label: "07 — Avatar: Tavus (iframe)" },
-  { id: "08", label: "08 — Avatar: Tavus (WebRTC)" },
+  { path: "/daily-bot", label: "01 — Basic Daily.co Bot" },
+  { path: "/calendar-bot", label: "02 — Tool Chain: Google Calendar" },
+  { path: "/transcript-bot", label: "03 — Observers: Live Transcript" },
+  { path: "/model-switching", label: "04 — Model Switching" },
+  { path: "/websocket-bot", label: "05 — WebSocket Transport" },
+  { path: "/meeting-bot", label: "06 — Recall.ai: Meeting Bot" },
+  { path: "/avatar-iframe", label: "07 — Avatar: Tavus (iframe)" },
+  { path: "/avatar-webrtc", label: "08 — Avatar: Tavus (WebRTC)" },
 ];
 
-function App() {
-  const [activeExample, setActiveExample] = useState("01");
+function Layout() {
   const [transcriptMessages, setTranscriptMessages] = useState<Message[]>([]);
 
   return (
@@ -32,50 +32,72 @@ function App() {
         </p>
         <nav className="space-y-1">
           {EXAMPLES.map((ex) => (
-            <button
-              key={ex.id}
-              onClick={() => setActiveExample(ex.id)}
-              className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer ${
-                activeExample === ex.id
-                  ? "bg-violet-700 text-white font-medium"
-                  : "text-gray-400 hover:bg-gray-800 hover:text-gray-200"
-              }`}
+            <NavLink
+              key={ex.path}
+              to={ex.path}
+              className={({ isActive }) =>
+                `block px-3 py-2 rounded-lg text-sm transition-colors ${
+                  isActive
+                    ? "bg-violet-700 text-white font-medium"
+                    : "text-gray-400 hover:bg-gray-800 hover:text-gray-200"
+                }`
+              }
             >
               {ex.label}
-            </button>
+            </NavLink>
           ))}
         </nav>
       </aside>
 
-      {/* Transcript panel — visible for Examples 03, 05, and 06, placed between sidebar and main */}
-      {activeExample === "03" && (
-        <TranscriptPanel messages={transcriptMessages} />
-      )}
-      {activeExample === "05" && (
-        <WebSocketTranscriptPanel messages={transcriptMessages} />
-      )}
-      {activeExample === "06" && (
-        <RecallTranscriptPanel messages={transcriptMessages} />
-      )}
+      {/* Transcript panels — visible on their respective routes */}
+      <Routes>
+        <Route
+          path="/transcript-bot"
+          element={<TranscriptPanel messages={transcriptMessages} />}
+        />
+        <Route
+          path="/websocket-bot"
+          element={<WebSocketTranscriptPanel messages={transcriptMessages} />}
+        />
+        <Route
+          path="/meeting-bot"
+          element={<RecallTranscriptPanel messages={transcriptMessages} />}
+        />
+        <Route path="*" element={null} />
+      </Routes>
 
       {/* Main content */}
       <main className="flex-1 overflow-auto">
-        {activeExample === "01" && <DailyRoom />}
-        {activeExample === "02" && <CalendarBot />}
-        {activeExample === "03" && (
-          <ObserversUI onMessages={setTranscriptMessages} />
-        )}
-        {activeExample === "04" && <ModelSwitching />}
-        {activeExample === "05" && (
-          <WebSocketFlutter onMessages={setTranscriptMessages} />
-        )}
-        {activeExample === "06" && (
-          <RecallMeeting onMessages={setTranscriptMessages} />
-        )}
-        {activeExample === "07" && <TavusAvatar />}
-        {activeExample === "08" && <TavusAvatarWebRTC />}
+        <Routes>
+          <Route path="/" element={<Navigate to="/daily-bot" replace />} />
+          <Route path="/daily-bot" element={<DailyRoom />} />
+          <Route path="/calendar-bot" element={<CalendarBot />} />
+          <Route
+            path="/transcript-bot"
+            element={<ObserversUI onMessages={setTranscriptMessages} />}
+          />
+          <Route path="/model-switching" element={<ModelSwitching />} />
+          <Route
+            path="/websocket-bot"
+            element={<WebSocketFlutter onMessages={setTranscriptMessages} />}
+          />
+          <Route
+            path="/meeting-bot"
+            element={<RecallMeeting onMessages={setTranscriptMessages} />}
+          />
+          <Route path="/avatar-iframe" element={<TavusAvatar />} />
+          <Route path="/avatar-webrtc" element={<TavusAvatarWebRTC />} />
+        </Routes>
       </main>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Layout />
+    </BrowserRouter>
   );
 }
 

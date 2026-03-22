@@ -13,16 +13,16 @@ export interface ObserverBotSession extends BotSession {
 // Example 01 — Basic Daily.co Bot
 // ---------------------------------------------------------------------------
 
-export async function startBot(): Promise<BotSession> {
-  const res = await fetch(`${BASE}/api/01/start`, { method: "POST" });
+export async function startDailyBot(): Promise<BotSession> {
+  const res = await fetch(`${BASE}/api/daily-bot/start`, { method: "POST" });
   if (!res.ok) {
     throw new Error(`Failed to start bot: ${await res.text()}`);
   }
   return res.json();
 }
 
-export async function stopBot(room_url: string): Promise<void> {
-  await fetch(`${BASE}/api/01/stop?room_url=${encodeURIComponent(room_url)}`, {
+export async function stopDailyBot(room_url: string): Promise<void> {
+  await fetch(`${BASE}/api/daily-bot/stop?room_url=${encodeURIComponent(room_url)}`, {
     method: "POST",
   });
 }
@@ -31,16 +31,16 @@ export async function stopBot(room_url: string): Promise<void> {
 // Example 02 — Tool Chain (Google Calendar)
 // ---------------------------------------------------------------------------
 
-export async function startBot02(): Promise<BotSession> {
-  const res = await fetch(`${BASE}/api/02/start`, { method: "POST" });
+export async function startCalendarBot(): Promise<BotSession> {
+  const res = await fetch(`${BASE}/api/calendar-bot/start`, { method: "POST" });
   if (!res.ok) {
     throw new Error(`Failed to start bot: ${await res.text()}`);
   }
   return res.json();
 }
 
-export async function stopBot02(room_url: string): Promise<void> {
-  await fetch(`${BASE}/api/02/stop?room_url=${encodeURIComponent(room_url)}`, {
+export async function stopCalendarBot(room_url: string): Promise<void> {
+  await fetch(`${BASE}/api/calendar-bot/stop?room_url=${encodeURIComponent(room_url)}`, {
     method: "POST",
   });
 }
@@ -49,16 +49,16 @@ export async function stopBot02(room_url: string): Promise<void> {
 // Example 03 — Observers + Firebase Realtime
 // ---------------------------------------------------------------------------
 
-export async function startBot03(): Promise<ObserverBotSession> {
-  const res = await fetch(`${BASE}/api/03/start`, { method: "POST" });
+export async function startTranscriptBot(): Promise<ObserverBotSession> {
+  const res = await fetch(`${BASE}/api/transcript-bot/start`, { method: "POST" });
   if (!res.ok) {
     throw new Error(`Failed to start bot: ${await res.text()}`);
   }
   return res.json();
 }
 
-export async function stopBot03(room_url: string): Promise<void> {
-  await fetch(`${BASE}/api/03/stop?room_url=${encodeURIComponent(room_url)}`, {
+export async function stopTranscriptBot(room_url: string): Promise<void> {
+  await fetch(`${BASE}/api/transcript-bot/stop?room_url=${encodeURIComponent(room_url)}`, {
     method: "POST",
   });
 }
@@ -88,9 +88,9 @@ export const MODEL_OPTIONS: { value: SupportedModel; label: string }[] = [
   { value: "claude-haiku-4-5-20251001", label: "Anthropic — Claude Haiku 4.5" },
 ];
 
-export async function startBot04(model: SupportedModel): Promise<ModelBotSession> {
+export async function startModelSwitchingBot(model: SupportedModel): Promise<ModelBotSession> {
   const res = await fetch(
-    `${BASE}/api/04/start?model=${encodeURIComponent(model)}`,
+    `${BASE}/api/model-switching/start?model=${encodeURIComponent(model)}`,
     { method: "POST" }
   );
   if (!res.ok) {
@@ -99,51 +99,35 @@ export async function startBot04(model: SupportedModel): Promise<ModelBotSession
   return res.json();
 }
 
-export async function stopBot04(room_url: string): Promise<void> {
-  await fetch(`${BASE}/api/04/stop?room_url=${encodeURIComponent(room_url)}`, {
+export async function stopModelSwitchingBot(room_url: string): Promise<void> {
+  await fetch(`${BASE}/api/model-switching/stop?room_url=${encodeURIComponent(room_url)}`, {
     method: "POST",
   });
 }
 
 // ---------------------------------------------------------------------------
-// Example 07 — Human Avatar with Tavus CVI
+// Example 05 — WebSocket Transport (always-on)
 // ---------------------------------------------------------------------------
 
-export interface TavusSession {
-  conversation_id: string;
-  conversation_url: string;
+export interface WebSocketBotInfo {
+  ws_url: string;
+  session_id: string;
 }
 
-export async function startBot07(): Promise<TavusSession> {
-  const res = await fetch(`${BASE}/api/07/start`, { method: "POST" });
+export async function getWebSocketBotInfo(): Promise<WebSocketBotInfo> {
+  const res = await fetch(`${BASE}/api/websocket-bot/info`);
   if (!res.ok) {
-    throw new Error(`Failed to start Tavus bot: ${await res.text()}`);
+    throw new Error(`Failed to fetch bot info: ${await res.text()}`);
   }
   return res.json();
 }
 
-export async function stopBot07(conversation_id: string): Promise<void> {
-  await fetch(`${BASE}/api/07/stop?conversation_id=${encodeURIComponent(conversation_id)}`, {
-    method: "POST",
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Example 08 — Human Avatar: Tavus CVI — Custom WebRTC (daily-js)
-// ---------------------------------------------------------------------------
-
-export async function startBot08(): Promise<TavusSession> {
-  const res = await fetch(`${BASE}/api/08/start`, { method: "POST" });
+export async function resetWebSocketBot(): Promise<WebSocketBotInfo> {
+  const res = await fetch(`${BASE}/api/websocket-bot/reset`, { method: "POST" });
   if (!res.ok) {
-    throw new Error(`Failed to start Tavus WebRTC bot: ${await res.text()}`);
+    throw new Error(`Failed to reset bot: ${await res.text()}`);
   }
   return res.json();
-}
-
-export async function stopBot08(conversation_id: string): Promise<void> {
-  await fetch(`${BASE}/api/08/stop?conversation_id=${encodeURIComponent(conversation_id)}`, {
-    method: "POST",
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -161,52 +145,68 @@ export interface RecallBotStatus {
   in_call: boolean;
 }
 
-export async function startBot06(meetingUrl: string, botName?: string): Promise<RecallBotStarted> {
+export async function startMeetingBot(meetingUrl: string, botName?: string): Promise<RecallBotStarted> {
   const params = new URLSearchParams({ meeting_url: meetingUrl });
   if (botName) params.set("recall_bot_name", botName);
-  const res = await fetch(`${BASE}/api/06/start?${params}`, { method: "POST" });
+  const res = await fetch(`${BASE}/api/meeting-bot/start?${params}`, { method: "POST" });
   if (!res.ok) {
     throw new Error(`Failed to start Recall bot: ${await res.text()}`);
   }
   return res.json();
 }
 
-export async function getBot06Status(recallBotId: string): Promise<RecallBotStatus> {
-  const res = await fetch(`${BASE}/api/06/status/${encodeURIComponent(recallBotId)}`);
+export async function getMeetingBotStatus(recallBotId: string): Promise<RecallBotStatus> {
+  const res = await fetch(`${BASE}/api/meeting-bot/status/${encodeURIComponent(recallBotId)}`);
   if (!res.ok) {
     throw new Error(`Failed to get Recall bot status: ${await res.text()}`);
   }
   return res.json();
 }
 
-export async function stopBot06(recallBotId: string): Promise<void> {
+export async function stopMeetingBot(recallBotId: string): Promise<void> {
   await fetch(
-    `${BASE}/api/06/stop?recall_bot_id=${encodeURIComponent(recallBotId)}`,
+    `${BASE}/api/meeting-bot/stop?recall_bot_id=${encodeURIComponent(recallBotId)}`,
     { method: "POST" }
   );
 }
 
 // ---------------------------------------------------------------------------
-// Example 05 — WebSocket Transport (always-on)
+// Example 07 — Human Avatar with Tavus CVI (iframe)
 // ---------------------------------------------------------------------------
 
-export interface WebSocketBotInfo {
-  ws_url: string;
-  session_id: string;
+export interface TavusSession {
+  conversation_id: string;
+  conversation_url: string;
 }
 
-export async function getBot05Info(): Promise<WebSocketBotInfo> {
-  const res = await fetch(`${BASE}/api/05/info`);
+export async function startAvatarIframe(): Promise<TavusSession> {
+  const res = await fetch(`${BASE}/api/avatar-iframe/start`, { method: "POST" });
   if (!res.ok) {
-    throw new Error(`Failed to fetch bot info: ${await res.text()}`);
+    throw new Error(`Failed to start Tavus bot: ${await res.text()}`);
   }
   return res.json();
 }
 
-export async function resetBot05(): Promise<WebSocketBotInfo> {
-  const res = await fetch(`${BASE}/api/05/reset`, { method: "POST" });
+export async function stopAvatarIframe(conversation_id: string): Promise<void> {
+  await fetch(`${BASE}/api/avatar-iframe/stop?conversation_id=${encodeURIComponent(conversation_id)}`, {
+    method: "POST",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Example 08 — Human Avatar: Tavus CVI — Custom WebRTC (daily-js)
+// ---------------------------------------------------------------------------
+
+export async function startAvatarWebRTC(): Promise<TavusSession> {
+  const res = await fetch(`${BASE}/api/avatar-webrtc/start`, { method: "POST" });
   if (!res.ok) {
-    throw new Error(`Failed to reset bot: ${await res.text()}`);
+    throw new Error(`Failed to start Tavus WebRTC bot: ${await res.text()}`);
   }
   return res.json();
+}
+
+export async function stopAvatarWebRTC(conversation_id: string): Promise<void> {
+  await fetch(`${BASE}/api/avatar-webrtc/stop?conversation_id=${encodeURIComponent(conversation_id)}`, {
+    method: "POST",
+  });
 }

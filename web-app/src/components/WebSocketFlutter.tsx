@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDatabase, ref, onValue, off, DataSnapshot } from "firebase/database";
-import { getBot05Info, resetBot05, type WebSocketBotInfo } from "../api/backendClient";
+import { getWebSocketBotInfo, resetWebSocketBot, type WebSocketBotInfo } from "../api/backendClient";
 import { type Message } from "./ObserversUI";
 
 export { type Message };
@@ -66,7 +66,7 @@ export default function WebSocketFlutter({
 
   // Fetch bot info on mount
   useEffect(() => {
-    getBot05Info()
+    getWebSocketBotInfo()
       .then(setInfo)
       .catch((e) => setFetchError(e instanceof Error ? e.message : String(e)));
   }, []);
@@ -75,7 +75,7 @@ export default function WebSocketFlutter({
     setResetting(true);
     onMessages([]);
     try {
-      const newInfo = await resetBot05();
+      const newInfo = await resetWebSocketBot();
       setInfo(newInfo);
     } catch (e) {
       setFetchError(e instanceof Error ? e.message : String(e));

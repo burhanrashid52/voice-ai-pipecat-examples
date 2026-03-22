@@ -11,8 +11,23 @@ A progressive demo video project that starts simple and builds up complexity, sh
 ```
 pipecate-demo-examples/
 ├── backend/                    # FastAPI server (shared across all examples)
-│   ├── app.py                  # Main server with routes per example
+│   ├── app.py                  # Lean entry point — lifespan, shared state, router registration
 │   ├── requirements.txt
+│   ├── observers/
+│   │   └── firebase_observer.py    # Shared FirebaseTranscriptObserver + init helpers
+│   ├── api/
+│   │   ├── daily.py                # Daily.co HTTP client helpers
+│   │   ├── tavus.py                # Tavus HTTP client helpers
+│   │   └── recall.py               # Recall.ai HTTP client helpers
+│   ├── routers/
+│   │   ├── daily_bot.py            # /api/daily-bot/*
+│   │   ├── calendar_bot.py         # /api/calendar-bot/*
+│   │   ├── transcript_bot.py       # /api/transcript-bot/*
+│   │   ├── model_switching.py      # /api/model-switching/*
+│   │   ├── websocket_bot.py        # /api/websocket-bot/*
+│   │   ├── meeting_bot.py          # /api/meeting-bot/*
+│   │   ├── avatar_iframe.py        # /api/avatar-iframe/*
+│   │   └── avatar_webrtc.py        # /api/avatar-webrtc/*
 │   └── examples/
 │       ├── 01_basic_daily/
 │       ├── 02_tool_chain/
@@ -26,12 +41,13 @@ pipecate-demo-examples/
 │       └── 10_advanced/
 ├── shared/                     # Shared config across web & mobile
 │   └── firebase_config.json    # Firebase project config (Realtime DB, etc.)
-├── web-app/               # React web app
+├── web-app/               # React web app (route-based navigation via React Router)
 │   ├── package.json
 │   ├── src/
-│   │   ├── App.tsx
+│   │   ├── App.tsx             # BrowserRouter + NavLink sidebar + Route-based rendering
 │   │   ├── components/
-│   │   ├── services/           # Firebase, API clients (shared logic)
+│   │   ├── api/
+│   │   │   └── backendClient.ts    # Feature-named API endpoints
 │   │   └── examples/           # Per-example UI (transcript, model picker, etc.)
 │   └── public/
 ├── mobile-app/            # Flutter mobile app
@@ -249,14 +265,15 @@ Both frontends share the same backend APIs and services (Firebase Realtime DB, F
 
 ### Web App — React (`web-app/`)
 
-- **Sidebar:** List of examples (01–09), click to activate
+- **Sidebar:** Permanent `<NavLink>` list using React Router; active item highlighted automatically
+- **Routing:** URL-based — each example has its own path (e.g. `/daily-bot`, `/calendar-bot`, `/transcript-bot`, etc.); supports deep-linking and browser back/forward
 - **Main panel:**
   - Daily.co iframe (for examples using Daily transport)
   - Transcript panel (Firebase Realtime DB listener for observer demo)
   - Model dropdown (for model switching example)
   - Tool call log (for calendar/tool demos)
   - Controls: "Start Bot", "Stop Bot"
-- **Tech:** React + TypeScript
+- **Tech:** React + TypeScript + React Router
 
 ### Mobile App — Flutter (`mobile-app/`)
 
@@ -378,7 +395,7 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [x] Write `backend/examples/06_recall_meeting/WALKTHROUGH.md`: Recall architecture, WebsocketClientTransport, polling flow, data flow diagram
 
 #### Example 07: Human Avatar — Tavus (iframe)
-- [x] Implement backend (`backend/examples/07_avatar_tavus/bot.py`, `/api/07/start`, `/api/07/stop`)
+- [x] Implement backend (`backend/examples/07_avatar_tavus/bot.py`, `/api/avatar-iframe/start`, `/api/avatar-iframe/stop`)
 - [x] Implement web-app: iframe embed — `web-app/src/components/TavusAvatar.tsx`
 - [ ] Implement mobile-app support
 - [ ] Verify: avatar appears and speaks in iframe
@@ -386,7 +403,7 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [ ] Update `README.md`: add Example 07 setup (Tavus keys)
 
 #### Example 08: Human Avatar — Tavus (Custom WebRTC)
-- [x] Implement backend (`backend/examples/08_avatar_tavus_webrtc/bot.py`, `/api/08/start`, `/api/08/stop`)
+- [x] Implement backend (`backend/examples/08_avatar_tavus_webrtc/bot.py`, `/api/avatar-webrtc/start`, `/api/avatar-webrtc/stop`)
 - [x] Implement web-app: daily-js headless join, custom `<video>` — `web-app/src/components/TavusAvatarWebRTC.tsx`
 - [ ] Implement mobile-app support
 - [ ] Verify: avatar video track renders in custom `<video>` element

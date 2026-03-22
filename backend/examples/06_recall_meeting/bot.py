@@ -40,22 +40,12 @@ Data flow:
 
 import json
 import os
-import time
 
-import firebase_admin
 from dotenv import load_dotenv
-from firebase_admin import credentials, db
 from loguru import logger
 
-from pipecat.frames.frames import (
-    InputAudioRawFrame,
-    LLMFullResponseEndFrame,
-    LLMFullResponseStartFrame,
-    LLMTextFrame,
-    TranscriptionFrame,
-    UserStoppedSpeakingFrame,
-)
-from pipecat.observers.base_observer import BaseObserver, FramePushed
+from pipecat.frames.frames import InputAudioRawFrame
+from observers.firebase_observer import FirebaseTranscriptObserver, init_firebase, get_session_ref
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -147,72 +137,6 @@ class RecallFrameSerializer(FrameSerializer):
 
 
 # ---------------------------------------------------------------------------
-# Firebase observer — same pattern as Examples 03 & 05
-# ---------------------------------------------------------------------------
-
-class FirebaseTranscriptObserver(BaseObserver):
-    """Captures meeting utterances and bot replies → Firebase Realtime DB."""
-
-    def __init__(self, session_ref, **kwargs):
-        super().__init__(**kwargs)
-        self._session_ref = session_ref
-        self._bot_text_buffer: list[str] = []
-        self._user_text_buffer: list[str] = []
-
-    async def on_push_frame(self, data: FramePushed):
-        frame = data.frame
-
-        if isinstance(frame, TranscriptionFrame) and frame.finalized:
-            text = frame.text.strip()
-            if text:
-                self._user_text_buffer.append(text)
-
-        elif isinstance(frame, UserStoppedSpeakingFrame):
-            if self._user_text_buffer:
-                self._write_message("user", " ".join(self._user_text_buffer))
-                self._user_text_buffer = []
-
-        elif isinstance(frame, LLMFullResponseStartFrame):
-            self._bot_text_buffer = []
-
-        elif isinstance(frame, LLMTextFrame):
-            self._bot_text_buffer.append(frame.text)
-
-        elif isinstance(frame, LLMFullResponseEndFrame):
-            full_text = "".join(self._bot_text_buffer).strip()
-            if full_text:
-                self._write_message("assistant", full_text)
-            self._bot_text_buffer = []
-
-    def _write_message(self, role: str, text: str):
-        try:
-            self._session_ref.child("messages").push({
-                "role": role,
-                "text": text,
-                "ts": int(time.time() * 1000),
-            })
-        except Exception as e:
-            logger.warning(f"Firebase write failed: {e}")
-
-
-# ---------------------------------------------------------------------------
-# Firebase init
-# ---------------------------------------------------------------------------
-
-def _init_firebase():
-    if firebase_admin._apps:
-        return
-    service_account_json = os.environ.get("FIREBASE_SERVICE_ACCOUNT")
-    if not service_account_json:
-        raise RuntimeError("FIREBASE_SERVICE_ACCOUNT env var is not set")
-    database_url = os.environ.get("VITE_FIREBASE_DATABASE_URL")
-    if not database_url:
-        raise RuntimeError("VITE_FIREBASE_DATABASE_URL env var is not set")
-    cred = credentials.Certificate(json.loads(service_account_json))
-    firebase_admin.initialize_app(cred, {"databaseURL": database_url})
-
-
-# ---------------------------------------------------------------------------
 # Main entry point — called by app.py for each Recall WebSocket connection
 # ---------------------------------------------------------------------------
 
@@ -223,9 +147,9 @@ async def run_recall_bot(websocket, session_id: str):
         websocket: FastAPI WebSocket object — Recall has connected to us.
         session_id: Firebase session ID for the transcript.
     """
-    _init_firebase()
+    init_firebase()
 
-    session_ref = db.reference(f"sessions/{session_id}")
+    session_ref = get_session_ref(session_id)
     session_ref.child("status").set("active")
 
     observer = FirebaseTranscriptObserver(session_ref)

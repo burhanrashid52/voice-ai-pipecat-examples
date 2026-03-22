@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDatabase, ref, onValue, off, DataSnapshot } from "firebase/database";
 import {
-  startBot06,
-  getBot06Status,
-  stopBot06,
+  startMeetingBot,
+  getMeetingBotStatus,
+  stopMeetingBot,
   type RecallBotStarted,
 } from "../api/backendClient";
 import { type Message } from "./ObserversUI";
@@ -104,7 +104,7 @@ export default function RecallMeeting({
   const startPolling = (recallBotId: string, knownSessionId: string) => {
     pollRef.current = setInterval(async () => {
       try {
-        const result = await getBot06Status(recallBotId);
+        const result = await getMeetingBotStatus(recallBotId);
         setBotStatus(result.status);
         if (result.in_call) {
           clearInterval(pollRef.current!);
@@ -127,7 +127,7 @@ export default function RecallMeeting({
     setError(null);
     onMessages([]);
     try {
-      const session = await startBot06(meetingUrl.trim());
+      const session = await startMeetingBot(meetingUrl.trim());
       setBotSession(session);
       setStatus("joining");
       setBotStatus("joining");
@@ -144,7 +144,7 @@ export default function RecallMeeting({
       pollRef.current = null;
     }
     if (botSession) {
-      await stopBot06(botSession.recall_bot_id).catch(() => {});
+      await stopMeetingBot(botSession.recall_bot_id).catch(() => {});
     }
     setBotSession(null);
     setSessionId(null);

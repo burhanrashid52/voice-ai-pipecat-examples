@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { startBot02, stopBot02, type BotSession } from "../api/backendClient";
+import { startCalendarBot, stopCalendarBot, type BotSession } from "../api/backendClient";
 
 type Status = "idle" | "loading" | "active" | "error";
 
@@ -12,7 +12,7 @@ export default function CalendarBot() {
     setStatus("loading");
     setError(null);
     try {
-      const s = await startBot02();
+      const s = await startCalendarBot();
       setSession(s);
       setStatus("active");
     } catch (e) {
@@ -22,7 +22,7 @@ export default function CalendarBot() {
   };
 
   const handleStop = async () => {
-    if (session) await stopBot02(session.room_url);
+    if (session) await stopCalendarBot(session.room_url);
     setSession(null);
     setStatus("idle");
   };

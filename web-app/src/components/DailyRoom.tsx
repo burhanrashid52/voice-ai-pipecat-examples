@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { startBot, stopBot, type BotSession } from "../api/backendClient";
+import { startDailyBot, stopDailyBot, type BotSession } from "../api/backendClient";
 
 type Status = "idle" | "loading" | "active" | "error";
 
@@ -12,7 +12,7 @@ export default function DailyRoom() {
     setStatus("loading");
     setError(null);
     try {
-      const s = await startBot();
+      const s = await startDailyBot();
       setSession(s);
       setStatus("active");
     } catch (e) {
@@ -22,7 +22,7 @@ export default function DailyRoom() {
   };
 
   const handleStop = async () => {
-    if (session) await stopBot(session.room_url);
+    if (session) await stopDailyBot(session.room_url);
     setSession(null);
     setStatus("idle");
   };

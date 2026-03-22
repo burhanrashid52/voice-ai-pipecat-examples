@@ -225,7 +225,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 - "We have animations — a waveform pulse when you're speaking, and another when the bot is responding."
 - "And the Firebase transcript works exactly the same — same `FirebaseTranscriptObserver`, same frontend listener."
 
-**Show:** `bot.py` transport swap (highlight the single constructor change), `WebsocketServerParams` with `ProtobufFrameSerializer`, `app.py` `/api/05/start` (port allocation, no Daily room), web UI showing `ws_url`, Flutter WebSocket + audio code, animation widgets.
+**Show:** `bot.py` transport swap (highlight the single constructor change), `WebsocketServerParams` with `ProtobufFrameSerializer`, `app.py` `/api/websocket-bot/info` (port allocation, no Daily room), web UI showing `ws_url`, Flutter WebSocket + audio code, animation widgets.
 
 ### Step 7c: Live Demo
 **Talk track:**
@@ -262,8 +262,8 @@ Detailed step-by-step script for recording the demo video. Each section includes
 - "For the full data flow, see `backend/examples/06_recall_meeting/WALKTHROUGH.md`."
 
 **Key code lines:**
-- [`backend/app.py`](backend/app.py) — `POST /api/06/start`: Recall bot creation with `realtime_endpoints` pointing to our WS endpoint
-- [`backend/app.py`](backend/app.py) — `WS /api/06/ws/{session_id}`: Recall connects here; passes socket to `run_recall_bot()`
+- [`backend/routers/meeting_bot.py`](backend/routers/meeting_bot.py) — `POST /api/meeting-bot/start`: Recall bot creation with `realtime_endpoints` pointing to our WS endpoint
+- [`backend/routers/meeting_bot.py`](backend/routers/meeting_bot.py) — `WS /api/meeting-bot/ws/{session_id}`: Recall connects here; passes socket to `run_recall_bot()`
 - [`backend/examples/06_recall_meeting/bot.py`](backend/examples/06_recall_meeting/bot.py) — `RecallFrameSerializer.deserialize()`: decodes Recall JSON events → `InputAudioRawFrame`
 - [`backend/examples/06_recall_meeting/bot.py`](backend/examples/06_recall_meeting/bot.py) — `RecallFrameSerializer.serialize()`: encodes TTS audio frames → JSON for any listening client
 - [`web-app/src/components/RecallMeeting.tsx`](web-app/src/components/RecallMeeting.tsx) — meeting URL input, status poll, Firebase transcript panel
