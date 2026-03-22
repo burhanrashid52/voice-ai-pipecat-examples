@@ -1,3 +1,4 @@
+import asyncio
 import os
 import socket
 import subprocess
@@ -8,7 +9,7 @@ from contextlib import asynccontextmanager
 
 import aiohttp
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -260,6 +261,182 @@ async def stop_bot_04(room_url: str):
         pass
 
     return JSONResponse({"stopped": True})
+
+
+# ---------------------------------------------------------------------------
+# Example 06 — Recall.ai Meeting Bot
+#
+# How Recall.ai audio I/O works (per docs.recall.ai):
+#
+#   INPUT  (meeting audio → us):
+#     Recall PUSHES audio to a WebSocket URL we provide at bot-creation time.
+#     We run a WebSocket *server* endpoint here: GET /api/06/ws/{session_id}
+#     Recall sends JSON messages: { "event": "audio_mixed_raw.data",
+#                                   "data": { "data": { "buffer": "<base64 PCM>" } } }
+#     Audio format: mono 16-bit signed LE PCM at 16 kHz.
+#
+#   OUTPUT (us → meeting):
+#     We POST base64-encoded MP3 to:
+#     POST https://{region}.recall.ai/api/v1/bot/{id}/output_audio/
+#     Body: { "kind": "mp3", "b64_data": "<base64 mp3>" }
+#
+# Environment variables:
+#   RECALLAI_API_KEY   — API key from app.recall.ai (header: Authorization: Token <key>)
+#   RECALLAI_REGION    — e.g. "us-west-2" (default). Other options: eu-west-2, ap-southeast-1
+#   PUBLIC_WS_BASE_URL — publicly reachable base URL for our WebSocket endpoint,
+#                        e.g. "wss://abc123.ngrok.io" (Recall must be able to reach this)
+# ---------------------------------------------------------------------------
+
+# recall_bot_id -> { session_id, stop_event, task }
+_recall_sessions: dict[str, dict] = {}
+
+
+def _recall_base_url() -> str:
+    region = os.getenv("RECALLAI_REGION", "us-west-2")
+    return f"https://{region}.recall.ai"
+
+
+def _our_ws_base() -> str:
+    """Publicly reachable WebSocket base URL for our /api/06/ws/{session_id} endpoint.
+    Set PUBLIC_WS_BASE_URL in .env, e.g. wss://abc123.ngrok.io"""
+    return os.getenv("PUBLIC_WS_BASE_URL", "ws://localhost:7860")
+
+
+@app.post("/api/06/start")
+async def start_bot_06(meeting_url: str, recall_bot_name: str = "PipecatBot"):
+    """Create a Recall.ai bot and send it to the meeting.
+
+    Recall will push meeting audio to our WebSocket endpoint
+    (/api/06/ws/{session_id}) once the bot joins the call.
+    """
+    recall_api_key = os.environ.get("RECALLAI_API_KEY")
+    if not recall_api_key:
+        return JSONResponse({"error": "RECALLAI_API_KEY is not set"}, status_code=500)
+
+    session_id = uuid.uuid4().hex
+    ws_url = f"{_our_ws_base()}/api/06/ws/{session_id}"
+    print(f"[06] Recall WebSocket URL: {ws_url}", flush=True)
+
+    async with _http_session.post(
+        f"{_recall_base_url()}/api/v1/bot/",
+        headers={
+            "Authorization": f"Token {recall_api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "meeting_url": meeting_url,
+            "bot_name": recall_bot_name,
+            "recording_config": {
+                "audio_mixed_raw": {},
+                "realtime_endpoints": [
+                    {
+                        "type": "websocket",
+                        "url": ws_url,
+                        "events": ["audio_mixed_raw.data"],
+                        "headers": {"ngrok-skip-browser-warning": "true"},
+                    }
+                ],
+            },
+        },
+    ) as resp:
+        if resp.status not in (200, 201):
+            body = await resp.text()
+            return JSONResponse(
+                {"error": f"Recall API error {resp.status}: {body}"},
+                status_code=502,
+            )
+        recall_bot = await resp.json()
+
+    recall_bot_id = recall_bot["id"]
+    _recall_sessions[recall_bot_id] = {
+        "session_id": session_id,
+        "stop_event": asyncio.Event(),
+        "pipeline_task": None,
+    }
+
+    return JSONResponse({
+        "recall_bot_id": recall_bot_id,
+        "session_id": session_id,
+    })
+
+
+@app.get("/api/06/status/{recall_bot_id}")
+async def status_bot_06(recall_bot_id: str):
+    """Poll Recall for the bot's current status (web app calls this every 3s)."""
+    recall_api_key = os.environ.get("RECALLAI_API_KEY")
+    async with _http_session.get(
+        f"{_recall_base_url()}/api/v1/bot/{recall_bot_id}/",
+        headers={"Authorization": f"Token {recall_api_key}"},
+    ) as resp:
+        if resp.status != 200:
+            body = await resp.text()
+            return JSONResponse({"error": f"Recall API error {resp.status}: {body}"}, status_code=502)
+        bot_data = await resp.json()
+
+    status_changes = bot_data.get("status_changes") or []
+    current_status = status_changes[-1].get("code", "unknown") if status_changes else "unknown"
+    session = _recall_sessions.get(recall_bot_id, {})
+
+    return JSONResponse({
+        "status": current_status,
+        "session_id": session.get("session_id"),
+        "in_call": current_status in ("in_call_not_recording", "in_call_recording", "recording"),
+    })
+
+
+@app.post("/api/06/stop")
+async def stop_bot_06(recall_bot_id: str):
+    """Remove the Recall bot from the meeting and clean up the Pipecat pipeline."""
+    recall_api_key = os.environ.get("RECALLAI_API_KEY")
+
+    session = _recall_sessions.pop(recall_bot_id, None)
+    if session:
+        session["stop_event"].set()
+
+    # Tell Recall to leave the meeting (best-effort)
+    if recall_api_key:
+        try:
+            async with _http_session.post(
+                f"{_recall_base_url()}/api/v1/bot/{recall_bot_id}/leave_call/",
+                headers={"Authorization": f"Token {recall_api_key}"},
+            ) as resp:
+                pass
+        except Exception:
+            pass
+
+    return JSONResponse({"stopped": True})
+
+
+@app.websocket("/api/06/ws/{session_id}")
+async def recall_audio_ws(websocket: WebSocket, session_id: str):
+    """WebSocket endpoint that Recall.ai connects to in order to push meeting audio.
+
+    Recall sends JSON messages with base64-encoded PCM audio (16kHz mono 16-bit LE).
+    RecallFrameSerializer (in bot.py) decodes those events into InputAudioRawFrame objects.
+    TTS audio frames are serialized back as JSON on this same WebSocket — any client
+    listening can play them. If nobody is listening, they are silently dropped.
+    """
+    await websocket.accept()
+
+    # Verify the session exists
+    session = next(
+        (s for s in _recall_sessions.values() if s["session_id"] == session_id),
+        None,
+    )
+    if session is None:
+        await websocket.close(code=1008, reason="Unknown session_id")
+        return
+
+    import importlib.util
+    bot_module_path = os.path.join(
+        os.path.dirname(__file__), "examples", "06_recall_meeting", "bot.py"
+    )
+    spec = importlib.util.spec_from_file_location("recall_bot_06", bot_module_path)
+    recall_bot_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(recall_bot_mod)
+
+    # FastAPIWebsocketTransport owns the WebSocket lifecycle from here
+    await recall_bot_mod.run_recall_bot(websocket, session_id)
 
 
 # ---------------------------------------------------------------------------

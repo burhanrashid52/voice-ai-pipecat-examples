@@ -4,6 +4,7 @@ import CalendarBot from "./components/CalendarBot";
 import ObserversUI, { TranscriptPanel, type Message } from "./components/ObserversUI";
 import ModelSwitching from "./components/ModelSwitching";
 import WebSocketFlutter, { WebSocketTranscriptPanel } from "./components/WebSocketFlutter";
+import RecallMeeting, { RecallTranscriptPanel } from "./components/RecallMeeting";
 
 const EXAMPLES = [
   { id: "01", label: "01 — Basic Daily.co Bot" },
@@ -11,6 +12,7 @@ const EXAMPLES = [
   { id: "03", label: "03 — Observers: Live Transcript" },
   { id: "04", label: "04 — Model Switching" },
   { id: "05", label: "05 — WebSocket Transport" },
+  { id: "06", label: "06 — Recall.ai: Meeting Bot" },
 ];
 
 function App() {
@@ -41,12 +43,15 @@ function App() {
         </nav>
       </aside>
 
-      {/* Transcript panel — visible for Examples 03 and 05, placed between sidebar and main */}
+      {/* Transcript panel — visible for Examples 03, 05, and 06, placed between sidebar and main */}
       {activeExample === "03" && (
         <TranscriptPanel messages={transcriptMessages} />
       )}
       {activeExample === "05" && (
         <WebSocketTranscriptPanel messages={transcriptMessages} />
+      )}
+      {activeExample === "06" && (
+        <RecallTranscriptPanel messages={transcriptMessages} />
       )}
 
       {/* Main content */}
@@ -59,6 +64,9 @@ function App() {
         {activeExample === "04" && <ModelSwitching />}
         {activeExample === "05" && (
           <WebSocketFlutter onMessages={setTranscriptMessages} />
+        )}
+        {activeExample === "06" && (
+          <RecallMeeting onMessages={setTranscriptMessages} />
         )}
       </main>
     </div>

@@ -254,11 +254,21 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ### Step 8b: Code Walkthrough
 **Talk track:**
-- "We use the Recall.ai API to create a bot and send it a meeting link."
-- "Recall joins the meeting, captures participant audio, and streams it to our FastAPI WebSocket endpoint."
-- "Pipecat processes it — same STT → LLM → TTS pipeline — and sends audio back through Recall."
+- "The key concept here is Pipecat's serializer abstraction. Recall.ai delivers audio as JSON events — not raw PCM — so we write a custom `RecallFrameSerializer` to bridge the two."
+- "Recall connects TO our WebSocket endpoint and pushes `audio_mixed_raw.data` events — JSON with a base64-encoded 16kHz mono PCM buffer inside."
+- "`RecallFrameSerializer.deserialize()` unpacks that JSON into an `InputAudioRawFrame`. From that point the pipeline is identical to every other example: STT → LLM → TTS → Firebase transcript."
+- "For output, `serialize()` encodes TTS audio frames back as JSON on the same WebSocket. If a client is listening, it can decode and play the audio. If nobody is listening, the frames are silently dropped — that's fine. We're showcasing the transcript on the web UI, not audio playback into the meeting."
+- "When we create the Recall bot, we tell it where to push audio by passing `recording_config.realtime_endpoints` with our server's WebSocket URL. For local dev you need ngrok since Recall must be able to reach you."
+- "For the full data flow, see `backend/examples/06_recall_meeting/WALKTHROUGH.md`."
 
-**Show:** Recall bot creation code, WebSocket endpoint, pipeline.
+**Key code lines:**
+- [`backend/app.py`](backend/app.py) — `POST /api/06/start`: Recall bot creation with `realtime_endpoints` pointing to our WS endpoint
+- [`backend/app.py`](backend/app.py) — `WS /api/06/ws/{session_id}`: Recall connects here; passes socket to `run_recall_bot()`
+- [`backend/examples/06_recall_meeting/bot.py`](backend/examples/06_recall_meeting/bot.py) — `RecallFrameSerializer.deserialize()`: decodes Recall JSON events → `InputAudioRawFrame`
+- [`backend/examples/06_recall_meeting/bot.py`](backend/examples/06_recall_meeting/bot.py) — `RecallFrameSerializer.serialize()`: encodes TTS audio frames → JSON for any listening client
+- [`web-app/src/components/RecallMeeting.tsx`](web-app/src/components/RecallMeeting.tsx) — meeting URL input, status poll, Firebase transcript panel
+
+**Show:** `realtime_endpoints` config in `app.py`, `RecallFrameSerializer` class (both methods) in `bot.py`, Firebase transcript panel in `RecallMeeting.tsx`.
 
 ### Step 8c: Live Demo
 **Talk track:**

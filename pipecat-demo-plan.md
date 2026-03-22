@@ -363,11 +363,12 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [x] Write `backend/examples/05_websocket_flutter/WALKTHROUGH.md`: transport swap, protobuf wire format, Flutter audio flow, data flow diagram
 
 #### Example 06: Recall.ai — Meeting Bot
-- [ ] Implement backend (`backend/examples/06_recall_meeting/`)
-- [ ] Implement web-app controls (enter meeting URL, start bot)
+- [x] Implement backend (`backend/examples/06_recall_meeting/`)
+- [x] Implement web-app controls (enter meeting URL, start bot, transcript panel)
 - [ ] Implement mobile-app controls
-- [ ] Verify: bot joins a real Zoom/Meet call via Recall
+- [x] Verify: bot joins a real Zoom/Meet call via Recall
 - [ ] Update `README.md`: add Example 06 setup (Recall API key)
+- [x] Write `backend/examples/06_recall_meeting/WALKTHROUGH.md`: Recall architecture, WebsocketClientTransport, polling flow, data flow diagram
 
 #### Example 07: Human Avatar — Tavus
 - [ ] Implement backend — Part A: Daily.co + Tavus (`backend/examples/07_avatar_tavus/`)

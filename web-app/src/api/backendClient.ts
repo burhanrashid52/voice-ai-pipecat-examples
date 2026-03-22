@@ -106,6 +106,46 @@ export async function stopBot04(room_url: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Example 06 — Recall.ai Meeting Bot
+// ---------------------------------------------------------------------------
+
+export interface RecallBotStarted {
+  recall_bot_id: string;
+  session_id: string;
+}
+
+export interface RecallBotStatus {
+  status: string;        // e.g. "joining", "in_call_not_recording", "in_call_recording", "done"
+  session_id: string | null;
+  in_call: boolean;
+}
+
+export async function startBot06(meetingUrl: string, botName?: string): Promise<RecallBotStarted> {
+  const params = new URLSearchParams({ meeting_url: meetingUrl });
+  if (botName) params.set("recall_bot_name", botName);
+  const res = await fetch(`${BASE}/api/06/start?${params}`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`Failed to start Recall bot: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+export async function getBot06Status(recallBotId: string): Promise<RecallBotStatus> {
+  const res = await fetch(`${BASE}/api/06/status/${encodeURIComponent(recallBotId)}`);
+  if (!res.ok) {
+    throw new Error(`Failed to get Recall bot status: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+export async function stopBot06(recallBotId: string): Promise<void> {
+  await fetch(
+    `${BASE}/api/06/stop?recall_bot_id=${encodeURIComponent(recallBotId)}`,
+    { method: "POST" }
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Example 05 — WebSocket Transport (always-on)
 // ---------------------------------------------------------------------------
 
