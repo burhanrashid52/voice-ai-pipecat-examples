@@ -1,30 +1,40 @@
 import os
 import subprocess
 import sys
-import uuid
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from api.daily import create_room_with_tokens, delete_room
 
-router = APIRouter(prefix="/api/transcript-bot")
+router = APIRouter(prefix="/api/model-switching")
+
+SUPPORTED_MODELS = {
+    "gpt-4o",
+    "gpt-4o-mini",
+    "gemini-2.0-flash",
+    "gemini-1.5-pro",
+    "claude-sonnet-4-6",
+    "claude-haiku-4-5-20251001",
+}
 
 
 @router.post("/start")
-async def start():
+async def start(model: str = "gpt-4o"):
     from app import _daily_helper, _bot_procs
+    if model not in SUPPORTED_MODELS:
+        return JSONResponse(
+            {"error": f"Unsupported model '{model}'. Choose from: {', '.join(sorted(SUPPORTED_MODELS))}"},
+            status_code=400,
+        )
     room_url, bot_token, user_token = await create_room_with_tokens(_daily_helper)
-    session_id = uuid.uuid4().hex
-    bot_script = os.path.join(
-        os.path.dirname(__file__), "..", "examples", "03_observers_ui", "bot.py"
-    )
+    bot_script = os.path.join(os.path.dirname(__file__), "bot.py")
     proc = subprocess.Popen(
-        [sys.executable, bot_script, "-u", room_url, "-t", bot_token, "-s", session_id],
+        [sys.executable, bot_script, "-u", room_url, "-t", bot_token, "-m", model],
         cwd=os.path.join(os.path.dirname(__file__), ".."),
     )
     _bot_procs[room_url] = proc
-    return JSONResponse({"room_url": room_url, "token": user_token, "session_id": session_id})
+    return JSONResponse({"room_url": room_url, "token": user_token, "model": model})
 
 
 @router.post("/stop")

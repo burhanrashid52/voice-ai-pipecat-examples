@@ -91,23 +91,25 @@ backend/
 
 ### New router files
 
+Each router lives inside its example folder:
+
 ```
-backend/
-└── routers/
-    ├── __init__.py
-    ├── daily_bot.py        # /api/daily-bot/*
-    ├── calendar_bot.py     # /api/calendar-bot/*
-    ├── transcript_bot.py   # /api/transcript-bot/*
-    ├── model_switching.py  # /api/model-switching/*
-    ├── websocket_bot.py    # /api/websocket-bot/*
-    ├── meeting_bot.py      # /api/meeting-bot/*
-    ├── avatar_iframe.py    # /api/avatar-iframe/*
-    └── avatar_webrtc.py    # /api/avatar-webrtc/*
+backend/examples/
+├── 01_basic_daily/router.py        # /api/daily-bot/*
+├── 02_tool_chain/router.py         # /api/calendar-bot/*
+├── 03_observers_ui/router.py       # /api/transcript-bot/*
+├── 04_model_switching/router.py    # /api/model-switching/*
+├── 05_websocket_flutter/router.py  # /api/websocket-bot/*
+├── 06_recall_meeting/router.py     # /api/meeting-bot/*
+├── 07_avatar_tavus/router.py       # /api/avatar-iframe/*
+└── 08_avatar_tavus_webrtc/router.py # /api/avatar-webrtc/*
 ```
+
+Routers are loaded via `importlib` in `app.py` (example folder names start with digits, so standard dot-import is not possible).
 
 ### Modified files
 
-- `backend/app.py` — becomes lean: startup/shutdown hooks, shared `aiohttp` session, and `app.include_router(...)` calls only
+- `backend/app.py` — becomes lean: startup/shutdown hooks, shared `aiohttp` session, `_load_router()` helper, and `app.include_router(...)` calls only
 
 ---
 
@@ -160,15 +162,14 @@ npm install react-router-dom
 | `backend/api/daily.py` | Daily.co HTTP client functions |
 | `backend/api/tavus.py` | Tavus HTTP client functions |
 | `backend/api/recall.py` | Recall.ai HTTP client functions |
-| `backend/routers/__init__.py` | Package marker |
-| `backend/routers/daily_bot.py` | Route handlers for `/api/daily-bot/*` |
-| `backend/routers/calendar_bot.py` | Route handlers for `/api/calendar-bot/*` |
-| `backend/routers/transcript_bot.py` | Route handlers for `/api/transcript-bot/*` |
-| `backend/routers/model_switching.py` | Route handlers for `/api/model-switching/*` |
-| `backend/routers/websocket_bot.py` | Route handlers for `/api/websocket-bot/*` |
-| `backend/routers/meeting_bot.py` | Route handlers for `/api/meeting-bot/*` |
-| `backend/routers/avatar_iframe.py` | Route handlers for `/api/avatar-iframe/*` |
-| `backend/routers/avatar_webrtc.py` | Route handlers for `/api/avatar-webrtc/*` |
+| `backend/examples/01_basic_daily/router.py` | Route handlers for `/api/daily-bot/*` |
+| `backend/examples/02_tool_chain/router.py` | Route handlers for `/api/calendar-bot/*` |
+| `backend/examples/03_observers_ui/router.py` | Route handlers for `/api/transcript-bot/*` |
+| `backend/examples/04_model_switching/router.py` | Route handlers for `/api/model-switching/*` |
+| `backend/examples/05_websocket_flutter/router.py` | Route handlers for `/api/websocket-bot/*` |
+| `backend/examples/06_recall_meeting/router.py` | Route handlers for `/api/meeting-bot/*` |
+| `backend/examples/07_avatar_tavus/router.py` | Route handlers for `/api/avatar-iframe/*` |
+| `backend/examples/08_avatar_tavus_webrtc/router.py` | Route handlers for `/api/avatar-webrtc/*` |
 
 ### Modified files
 

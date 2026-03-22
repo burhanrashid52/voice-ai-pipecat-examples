@@ -82,9 +82,7 @@ async def recall_audio_ws(websocket: WebSocket, session_id: str):
         await websocket.close(code=1008, reason="Unknown session_id")
         return
 
-    bot_module_path = os.path.join(
-        os.path.dirname(__file__), "..", "examples", "06_recall_meeting", "bot.py"
-    )
+    bot_module_path = os.path.join(os.path.dirname(__file__), "bot.py")
     spec = importlib.util.spec_from_file_location("recall_bot_06", bot_module_path)
     recall_bot_mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(recall_bot_mod)

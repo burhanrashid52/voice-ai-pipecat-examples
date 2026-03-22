@@ -87,14 +87,22 @@ app.add_middleware(
 # Routers
 # ---------------------------------------------------------------------------
 
-from routers.daily_bot import router as daily_bot_router
-from routers.calendar_bot import router as calendar_bot_router
-from routers.transcript_bot import router as transcript_bot_router
-from routers.model_switching import router as model_switching_router
-from routers.websocket_bot import router as websocket_bot_router
-from routers.meeting_bot import router as meeting_bot_router
-from routers.avatar_iframe import router as avatar_iframe_router
-from routers.avatar_webrtc import router as avatar_webrtc_router
+def _load_router(example_folder: str):
+    import importlib.util
+    path = os.path.join(os.path.dirname(__file__), "examples", example_folder, "router.py")
+    spec = importlib.util.spec_from_file_location(f"{example_folder}.router", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.router
+
+daily_bot_router = _load_router("01_basic_daily")
+calendar_bot_router = _load_router("02_tool_chain")
+transcript_bot_router = _load_router("03_observers_ui")
+model_switching_router = _load_router("04_model_switching")
+websocket_bot_router = _load_router("05_websocket_flutter")
+meeting_bot_router = _load_router("06_recall_meeting")
+avatar_iframe_router = _load_router("07_avatar_tavus")
+avatar_webrtc_router = _load_router("08_avatar_tavus_webrtc")
 
 app.include_router(daily_bot_router)
 app.include_router(calendar_bot_router)

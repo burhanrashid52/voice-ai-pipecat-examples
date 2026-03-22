@@ -46,6 +46,7 @@ from loguru import logger
 
 from pipecat.frames.frames import InputAudioRawFrame
 from observers.firebase_observer import FirebaseTranscriptObserver, init_firebase, get_session_ref
+from tools.google_calendar import get_upcoming_events, create_event, CALENDAR_TOOLS
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -179,18 +180,22 @@ async def run_recall_bot(websocket, session_id: str):
         ),
     )
 
+    llm.register_function("get_upcoming_events", get_upcoming_events)
+    llm.register_function("create_event", create_event)
+
     messages = [
         {
             "role": "system",
             "content": (
                 "You are a helpful AI assistant monitoring a meeting via Recall.ai. "
+                "You have access to Google Calendar — you can fetch upcoming events and create new events. "
                 "When participants ask a question or address you, respond concisely — "
                 "one or two sentences. Avoid lists or markdown."
             ),
         }
     ]
 
-    context = LLMContext(messages=messages)
+    context = LLMContext(messages=messages, tools=CALENDAR_TOOLS)
     context_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(

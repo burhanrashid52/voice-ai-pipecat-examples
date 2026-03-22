@@ -7,16 +7,14 @@ from fastapi.responses import JSONResponse
 
 from api.daily import create_room_with_tokens, delete_room
 
-router = APIRouter(prefix="/api/daily-bot")
+router = APIRouter(prefix="/api/calendar-bot")
 
 
 @router.post("/start")
-async def start(state=None):
+async def start():
     from app import _daily_helper, _bot_procs
     room_url, bot_token, user_token = await create_room_with_tokens(_daily_helper)
-    bot_script = os.path.join(
-        os.path.dirname(__file__), "..", "examples", "01_basic_daily", "bot.py"
-    )
+    bot_script = os.path.join(os.path.dirname(__file__), "bot.py")
     proc = subprocess.Popen(
         [sys.executable, bot_script, "-u", room_url, "-t", bot_token],
         cwd=os.path.join(os.path.dirname(__file__), ".."),

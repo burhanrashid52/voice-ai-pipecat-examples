@@ -19,24 +19,31 @@ pipecate-demo-examples/
 │   │   ├── daily.py                # Daily.co HTTP client helpers
 │   │   ├── tavus.py                # Tavus HTTP client helpers
 │   │   └── recall.py               # Recall.ai HTTP client helpers
-│   ├── routers/
-│   │   ├── daily_bot.py            # /api/daily-bot/*
-│   │   ├── calendar_bot.py         # /api/calendar-bot/*
-│   │   ├── transcript_bot.py       # /api/transcript-bot/*
-│   │   ├── model_switching.py      # /api/model-switching/*
-│   │   ├── websocket_bot.py        # /api/websocket-bot/*
-│   │   ├── meeting_bot.py          # /api/meeting-bot/*
-│   │   ├── avatar_iframe.py        # /api/avatar-iframe/*
-│   │   └── avatar_webrtc.py        # /api/avatar-webrtc/*
 │   └── examples/
 │       ├── 01_basic_daily/
+│       │   ├── bot.py
+│       │   └── router.py           # /api/daily-bot/*
 │       ├── 02_tool_chain/
+│       │   ├── bot.py
+│       │   └── router.py           # /api/calendar-bot/*
 │       ├── 03_observers_ui/
+│       │   ├── bot.py
+│       │   └── router.py           # /api/transcript-bot/*
 │       ├── 04_model_switching/
+│       │   ├── bot.py
+│       │   └── router.py           # /api/model-switching/*
 │       ├── 05_websocket_flutter/
+│       │   ├── bot.py
+│       │   └── router.py           # /api/websocket-bot/*
 │       ├── 06_recall_meeting/
+│       │   ├── bot.py
+│       │   └── router.py           # /api/meeting-bot/*
 │       ├── 07_avatar_tavus/
+│       │   ├── bot.py
+│       │   └── router.py           # /api/avatar-iframe/*
 │       ├── 08_avatar_tavus_webrtc/
+│       │   ├── bot.py
+│       │   └── router.py           # /api/avatar-webrtc/*
 │       ├── 09_avatar_heygen/
 │       └── 10_advanced/
 ├── shared/                     # Shared config across web & mobile
@@ -122,6 +129,7 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 - Register an `LLMLogObserver` (or custom observer) on the pipeline
 - On each `LLMTextFrame`, write the text chunk to Firebase Realtime Database
 - Frontend listens to Firebase Realtime DB and renders a live transcript panel (user speech + bot reply)
+- **Carries forward:** Google Calendar tool chain from Example 02
 - **What we show:** "Now let's see what's happening under the hood" — observers tap into frames, Firebase Realtime pushes updates instantly to any connected client
 
 **🔑 New keys to set up:**
@@ -141,6 +149,7 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 - Add a dropdown on the frontend (e.g. OpenAI GPT-4o, Google Gemini, Anthropic Claude)
 - On "Start Bot", send the selected model as a parameter to the backend API
 - Backend instantiates the corresponding LLM service based on the parameter
+- **Carries forward:** Google Calendar tool chain from Example 02
 - **What we show:** Pipecat is model-agnostic — switching providers is just a config change, not a code rewrite
 
 **🔑 New keys to set up:**
@@ -164,6 +173,7 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
   - Outgoing audio indicator — animated waveform/pulse when the user is speaking (mic active)
   - Incoming audio indicator — animated waveform/pulse when the bot is responding (audio playing)
 - **Firebase Realtime DB:** Display the live transcript (user + bot messages) on the Flutter screen, same as web
+- **Carries forward:** Google Calendar tool chain from Example 02
 - **What we show:** Pipecat is transport-agnostic — full voice conversation over raw WebSocket, no Daily dependency, works in any mobile app
 
 **🔑 No new keys needed.** Reuses `OPENAI_API_KEY`, `CARTESIA_API_KEY`, Firebase config. (No Daily key — that's the point.)
@@ -177,6 +187,7 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 - Recall sends participant audio to a FastAPI WebSocket endpoint
 - Pipecat processes the audio (STT -> LLM -> TTS) and sends replies back
 - Bot joins a real meeting, listens, and responds
+- **Carries forward:** Google Calendar tool chain from Example 02
 - **What we show:** Integrating Pipecat with third-party meeting platforms via Recall
 
 **🔑 New keys to set up:**
@@ -194,6 +205,7 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 - Use `TavusTransport` in the Pipecat pipeline — no Daily room needed
 - Backend calls Tavus API to create a conversation, spawns bot, returns `conversation_url`
 - Frontend embeds `conversation_url` in an `<iframe>` — avatar appears, user speaks directly
+- **Carries forward:** Google Calendar tool chain from Example 02
 - **What we show:** One transport swap (`DailyTransport` → `TavusTransport`) adds a full video avatar with minimal frontend code
 
 **🔑 New keys to set up:**
@@ -213,6 +225,7 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 - Use `Daily.createCallObject()` (headless, no iframe) to join the `tavus.daily.co/…` room
 - Subscribe to the `"track-started"` event → render the avatar's video track in a `<video>` element
 - Connection info strip logs each WebRTC step: SDP offer/answer, ICE, track subscription
+- **Carries forward:** Google Calendar tool chain from Example 02
 - **What we show:** Tavus rooms are Daily.co rooms; `daily-js` exposes the WebRTC lifecycle as JavaScript events, giving full UI control — no Tavus chrome, no iframe sandbox
 
 **🔑 No new keys needed.** Reuses `TAVUS_API_KEY`, `TAVUS_REPLICA_ID`, `OPENAI_API_KEY`, `CARTESIA_API_KEY`

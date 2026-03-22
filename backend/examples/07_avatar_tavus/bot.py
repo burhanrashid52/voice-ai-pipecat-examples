@@ -40,6 +40,7 @@ from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.openai.base_llm import OpenAILLMSettings
 from pipecat.services.openai.stt import OpenAISTTService
 from pipecat.transports.tavus.transport import TavusParams, TavusTransport
+from tools.google_calendar import get_upcoming_events, create_event, CALENDAR_TOOLS
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../../../.env"))
 
@@ -79,7 +80,10 @@ async def main(conversation_url: str):
             ),
         )
 
-        context = LLMContext()
+        llm.register_function("get_upcoming_events", get_upcoming_events)
+        llm.register_function("create_event", create_event)
+
+        context = LLMContext(tools=CALENDAR_TOOLS)
         context_aggregator = LLMContextAggregatorPair(
             context,
             user_params=LLMUserAggregatorParams(
@@ -104,6 +108,15 @@ async def main(conversation_url: str):
         @transport.event_handler("on_client_connected")
         async def on_client_connected(transport, participant):
             logger.info("Client connected — starting conversation")
+            context.add_message({
+                "role": "system",
+                "content": (
+                    "You are a friendly AI avatar powered by Tavus. "
+                    "You have access to the user's Google Calendar — you can fetch upcoming events and create new events. "
+                    "Keep replies concise — one or two sentences. "
+                    "You are in a live voice conversation, so avoid lists or markdown."
+                ),
+            })
             context.add_message({
                 "role": "user",
                 "content": "Please greet the user warmly and introduce yourself as an AI avatar.",

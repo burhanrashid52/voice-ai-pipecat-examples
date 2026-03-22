@@ -21,6 +21,7 @@ from pipecat.frames.frames import (
     UserStoppedSpeakingFrame,
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
+from tools.google_calendar import get_upcoming_events, create_event, CALENDAR_TOOLS
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -135,18 +136,22 @@ async def main(host: str, port: int, session_id: str):
         voice_id=os.environ.get("CARTESIA_VOICE_ID", "79a125e8-cd45-4c13-8a67-188112f4dd22"),
     )
 
+    llm.register_function("get_upcoming_events", get_upcoming_events)
+    llm.register_function("create_event", create_event)
+
     messages = [
         {
             "role": "system",
             "content": (
                 "You are a helpful voice assistant in a mobile app. "
+                "You have access to the user's Google Calendar — you can fetch upcoming events and create new events. "
                 "Keep replies short — one or two sentences. "
                 "You are in a live voice conversation, so avoid lists or markdown."
             ),
         }
     ]
 
-    context = OpenAILLMContext(messages)
+    context = OpenAILLMContext(messages, CALENDAR_TOOLS)
     context_aggregator = llm.create_context_aggregator(context)
 
     pipeline = Pipeline(
