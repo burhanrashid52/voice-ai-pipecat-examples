@@ -1,8 +1,6 @@
 import asyncio
+import importlib.util
 import os
-import socket
-import subprocess
-import sys
 import uuid
 from contextlib import asynccontextmanager
 
@@ -19,8 +17,8 @@ load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../.env"))
 # Shared state
 # ---------------------------------------------------------------------------
 
-# room_url / conversation_id -> subprocess.Popen
-_bot_procs: dict[str, subprocess.Popen] = {}
+# room_url / conversation_id -> asyncio.Task
+_bot_procs: dict[str, asyncio.Task] = {}
 _daily_helper: DailyRESTHelper | None = None
 _http_session: aiohttp.ClientSession | None = None
 
@@ -30,22 +28,26 @@ _recall_sessions: dict[str, dict] = {}
 # Example 05 — single always-on WebSocket bot
 _WS_PORT = int(os.getenv("WS_BOT_PORT", "8765"))
 _WS_SESSION_ID = uuid.uuid4().hex
-_ws_bot_proc: subprocess.Popen | None = None
+_ws_bot_task: asyncio.Task | None = None
+
+
+def _load_bot(example_folder: str):
+    path = os.path.join(os.path.dirname(__file__), "examples", example_folder, "bot.py")
+    spec = importlib.util.spec_from_file_location(f"{example_folder}.bot", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def _start_ws_bot():
-    """Spawn (or restart) the always-on WebSocket bot subprocess."""
-    global _ws_bot_proc, _WS_SESSION_ID
-    if _ws_bot_proc and _ws_bot_proc.poll() is None:
-        _ws_bot_proc.terminate()
-        _ws_bot_proc.wait()
+    """Start (or restart) the always-on WebSocket bot as an asyncio task."""
+    global _ws_bot_task, _WS_SESSION_ID
+    if _ws_bot_task and not _ws_bot_task.done():
+        _ws_bot_task.cancel()
     _WS_SESSION_ID = uuid.uuid4().hex
-    bot_script = os.path.join(
-        os.path.dirname(__file__), "examples", "05_websocket_flutter", "bot.py"
-    )
-    _ws_bot_proc = subprocess.Popen(
-        [sys.executable, bot_script, "--host", "0.0.0.0", "-p", str(_WS_PORT), "-s", _WS_SESSION_ID],
-        cwd=os.path.dirname(__file__),
+    run_bot = _load_bot("05_websocket_flutter").run_bot
+    _ws_bot_task = asyncio.create_task(
+        run_bot("0.0.0.0", _WS_PORT, _WS_SESSION_ID)
     )
 
 
@@ -65,8 +67,8 @@ async def lifespan(app: FastAPI):
     _start_ws_bot()
     yield
     await _http_session.close()
-    if _ws_bot_proc:
-        _ws_bot_proc.terminate()
+    if _ws_bot_task and not _ws_bot_task.done():
+        _ws_bot_task.cancel()
 
 
 # ---------------------------------------------------------------------------
@@ -88,7 +90,6 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 
 def _load_router(example_folder: str):
-    import importlib.util
     path = os.path.join(os.path.dirname(__file__), "examples", example_folder, "router.py")
     spec = importlib.util.spec_from_file_location(f"{example_folder}.router", path)
     mod = importlib.util.module_from_spec(spec)

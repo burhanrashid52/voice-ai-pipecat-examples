@@ -1,4 +1,3 @@
-import argparse
 import asyncio
 import os
 import sys
@@ -24,7 +23,7 @@ logger.remove(0)
 logger.add(sys.stderr, level="DEBUG")
 
 
-async def main(room_url: str, token: str):
+async def run_bot(room_url: str, token: str):
     transport = DailyTransport(
         room_url,
         token,
@@ -89,9 +88,9 @@ async def main(room_url: str, token: str):
 
 
 if __name__ == "__main__":
+    import argparse
     parser = argparse.ArgumentParser(description="Pipecat Basic Daily Bot")
     parser.add_argument("-u", "--url", required=True, help="Daily room URL")
     parser.add_argument("-t", "--token", required=True, help="Daily meeting token")
     args = parser.parse_args()
-
-    asyncio.run(main(args.url, args.token))
+    asyncio.run(run_bot(args.url, args.token))

@@ -1,4 +1,3 @@
-import argparse
 import asyncio
 import os
 import sys
@@ -32,7 +31,7 @@ logger.add(sys.stderr, level="DEBUG")
 # Main
 # ---------------------------------------------------------------------------
 
-async def main(room_url: str, token: str, session_id: str):
+async def run_bot(room_url: str, token: str, session_id: str):
     init_firebase()
 
     session_ref = get_session_ref(session_id)
@@ -126,10 +125,10 @@ async def main(room_url: str, token: str, session_id: str):
 
 
 if __name__ == "__main__":
+    import argparse
     parser = argparse.ArgumentParser(description="Pipecat Observers + Firebase Bot")
     parser.add_argument("-u", "--url", required=True, help="Daily room URL")
     parser.add_argument("-t", "--token", required=True, help="Daily meeting token")
     parser.add_argument("-s", "--session-id", required=True, help="Firebase session ID")
     args = parser.parse_args()
-
-    asyncio.run(main(args.url, args.token, args.session_id))
+    asyncio.run(run_bot(args.url, args.token, args.session_id))

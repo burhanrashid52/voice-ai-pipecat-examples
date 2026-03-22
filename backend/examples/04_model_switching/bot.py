@@ -1,4 +1,3 @@
-import argparse
 import asyncio
 import os
 import sys
@@ -80,7 +79,7 @@ def _build_llm(model: str):
 # ---------------------------------------------------------------------------
 
 
-async def main(room_url: str, token: str, model: str):
+async def run_bot(room_url: str, token: str, model: str):
     transport = DailyTransport(
         room_url,
         token,
@@ -150,6 +149,7 @@ async def main(room_url: str, token: str, model: str):
 
 
 if __name__ == "__main__":
+    import argparse
     parser = argparse.ArgumentParser(description="Pipecat Model-Switching Bot")
     parser.add_argument("-u", "--url", required=True, help="Daily room URL")
     parser.add_argument("-t", "--token", required=True, help="Daily meeting token")
@@ -160,5 +160,4 @@ if __name__ == "__main__":
         help=f"LLM model to use. Supported: {', '.join(SUPPORTED_MODELS)}",
     )
     args = parser.parse_args()
-
-    asyncio.run(main(args.url, args.token, args.model))
+    asyncio.run(run_bot(args.url, args.token, args.model))

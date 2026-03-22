@@ -1,6 +1,6 @@
+import asyncio
+import importlib.util
 import os
-import subprocess
-import sys
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
@@ -9,27 +9,27 @@ from api.tavus import create_conversation, end_conversation
 
 router = APIRouter(prefix="/api/avatar-webrtc")
 
+_bot = importlib.util.spec_from_file_location(
+    "08_avatar_tavus_webrtc.bot", os.path.join(os.path.dirname(__file__), "bot.py")
+)
+_bot_mod = importlib.util.module_from_spec(_bot)
+_bot.loader.exec_module(_bot_mod)
+run_bot = _bot_mod.run_bot
+
 
 @router.post("/start")
 async def start():
     from app import _bot_procs
     conversation_id, conversation_url = await create_conversation()
-    bot_script = os.path.join(os.path.dirname(__file__), "bot.py")
-    bot_env = {**os.environ, "TAVUS_SAMPLE_ROOM_URL": conversation_url}
-    proc = subprocess.Popen(
-        [sys.executable, bot_script, "-c", conversation_url],
-        cwd=os.path.join(os.path.dirname(__file__), ".."),
-        env=bot_env,
-    )
-    _bot_procs[f"08:{conversation_id}"] = proc
+    _bot_procs[f"08:{conversation_id}"] = asyncio.create_task(run_bot(conversation_url))
     return JSONResponse({"conversation_id": conversation_id, "conversation_url": conversation_url})
 
 
 @router.post("/stop")
 async def stop(conversation_id: str):
     from app import _bot_procs
-    proc = _bot_procs.pop(f"08:{conversation_id}", None)
-    if proc:
-        proc.terminate()
+    task = _bot_procs.pop(f"08:{conversation_id}", None)
+    if task:
+        task.cancel()
     await end_conversation(conversation_id)
     return JSONResponse({"stopped": True})

@@ -1,4 +1,3 @@
-import argparse
 import asyncio
 import json
 import os
@@ -108,7 +107,7 @@ def _init_firebase():
 # Main
 # ---------------------------------------------------------------------------
 
-async def main(host: str, port: int, session_id: str):
+async def run_bot(host: str, port: int, session_id: str):
     _init_firebase()
 
     session_ref = db.reference(f"sessions/{session_id}")
@@ -190,10 +189,10 @@ async def main(host: str, port: int, session_id: str):
 
 
 if __name__ == "__main__":
+    import argparse
     parser = argparse.ArgumentParser(description="Pipecat WebSocket Bot (Example 05)")
     parser.add_argument("--host", default="0.0.0.0", help="WebSocket server host")
     parser.add_argument("-p", "--port", type=int, default=8765, help="WebSocket server port")
     parser.add_argument("-s", "--session-id", required=True, help="Firebase session ID")
     args = parser.parse_args()
-
-    asyncio.run(main(args.host, args.port, args.session_id))
+    asyncio.run(run_bot(args.host, args.port, args.session_id))

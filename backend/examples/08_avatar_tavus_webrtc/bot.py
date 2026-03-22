@@ -51,7 +51,7 @@ except ValueError:
 logger.add(sys.stderr, level="DEBUG")
 
 
-async def main(conversation_url: str):
+async def run_bot(conversation_url: str):
     async with aiohttp.ClientSession() as session:
         transport = TavusTransport(
             bot_name="PipecatBot",
@@ -137,4 +137,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Pipecat Tavus Avatar Bot (Example 08 — Custom WebRTC)")
     parser.add_argument("-c", "--conversation-url", required=True, help="Tavus conversation URL")
     args = parser.parse_args()
-    asyncio.run(main(args.conversation_url))
+    asyncio.run(run_bot(args.conversation_url))
