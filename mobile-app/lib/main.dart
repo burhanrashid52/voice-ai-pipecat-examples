@@ -2,7 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/websocket_screen.dart';
 import 'services/app_config.dart';
 
 // Firebase and backend config is loaded from assets/config.json at startup.
@@ -34,7 +34,7 @@ class PipecatDemoApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const HomeScreen(),
+      home: const WebSocketScreen(),
     );
   }
 }
