@@ -64,7 +64,33 @@ export async function stopTranscriptBot(room_url: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Example 04 — Model Switching
+// Example 04 — Twilio Phone Call
+// ---------------------------------------------------------------------------
+
+export interface PhoneCallSession {
+  session_id: string;
+  call_sid: string;
+}
+
+export async function startPhoneCall(to: string): Promise<PhoneCallSession> {
+  const res = await fetch(
+    `${BASE}/api/phone-bot/call?to=${encodeURIComponent(to)}`,
+    { method: "POST" }
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to start call: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+export async function stopPhoneCall(session_id: string): Promise<void> {
+  await fetch(`${BASE}/api/phone-bot/stop?session_id=${encodeURIComponent(session_id)}`, {
+    method: "POST",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Example 04 (old) — Model Switching (kept for reference, not used in nav)
 // ---------------------------------------------------------------------------
 
 export interface ModelBotSession extends BotSession {

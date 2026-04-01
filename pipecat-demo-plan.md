@@ -29,9 +29,9 @@ pipecate-demo-examples/
 │       ├── 03_observers_ui/
 │       │   ├── bot.py
 │       │   └── router.py           # /api/transcript-bot/*
-│       ├── 04_model_switching/
+│       ├── 04_twilio_phone/
 │       │   ├── bot.py
-│       │   └── router.py           # /api/model-switching/*
+│       │   └── router.py           # /api/phone-bot/*
 │       ├── 05_websocket_flutter/
 │       │   ├── bot.py
 │       │   └── router.py           # /api/websocket-bot/*
@@ -143,22 +143,37 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 
 ---
 
-### Example 04: Switch Models Easily
-**Goal:** Show how easy it is to swap LLM providers — select a model on the frontend, pass it as an API parameter, and Pipecat uses that model for the session.
+### Example 04: Twilio Phone Call
+**Goal:** Show that Pipecat works over PSTN — a regular phone call, no app required. The bot picks up a Twilio phone number and has a full voice conversation with the caller.
 
-- Add a dropdown on the frontend (e.g. OpenAI GPT-4o, Google Gemini, Anthropic Claude)
-- On "Start Bot", send the selected model as a parameter to the backend API
-- Backend instantiates the corresponding LLM service based on the parameter
-- **Carries forward:** Google Calendar tool chain from Example 02
-- **What we show:** Pipecat is model-agnostic — switching providers is just a config change, not a code rewrite
+- Use Twilio's Media Streams (WebSocket) to receive/send audio from a live phone call
+- Pipecat receives raw mulaw audio from Twilio, decodes it, runs the full STT → LLM → TTS pipeline, and streams TTS audio back to Twilio
+- Caller dials the Twilio number → bot answers → full voice conversation
+- Transcript appears on the web dashboard via the Firebase observer (same as Example 03)
+- **Carries forward:** Google Calendar tool chain from Example 02, Firebase observer from Example 03
+- **What we show:** Pipecat is transport-agnostic — swapping a Daily.co room for a phone call is just a transport change, not a pipeline rewrite
+
+**Architecture:**
+```
+Caller → Twilio PSTN → Twilio Media Streams (WebSocket) → FastAPI WS endpoint → Pipecat pipeline
+                                                                                    └→ STT → LLM → TTS → back to Twilio → Caller
+                                                                                    └→ FirebaseObserver → web dashboard transcript
+```
+
+**Key code:**
+```python
+transport = TwilioTransport(websocket, params=TwilioParams(sample_rate=8000, ...))
+Pipeline([transport.input(), stt, llm, tts, transport.output()])
+```
 
 **🔑 New keys to set up:**
 | Key | Where to get it |
 |-----|-----------------|
-| `GOOGLE_API_KEY` (Gemini) | [Google AI Studio](https://aistudio.google.com/apikey) → Create API Key |
-| `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com) → API Keys |
+| `TWILIO_ACCOUNT_SID` | [Twilio Console](https://console.twilio.com) → Account Info |
+| `TWILIO_AUTH_TOKEN` | Twilio Console → Account Info |
+| `TWILIO_PHONE_NUMBER` | Twilio Console → Phone Numbers → Buy a number |
 
-*Reuses from earlier:* `DAILY_API_KEY`, `OPENAI_API_KEY`, `CARTESIA_API_KEY`, Firebase config
+*Reuses from earlier:* `OPENAI_API_KEY`, `CARTESIA_API_KEY`, Firebase config
 
 ---
 
@@ -283,7 +298,6 @@ Both frontends share the same backend APIs and services (Firebase Realtime DB, F
 - **Main panel:**
   - Daily.co iframe (for examples using Daily transport)
   - Transcript panel (Firebase Realtime DB listener for observer demo)
-  - Model dropdown (for model switching example)
   - Tool call log (for calendar/tool demos)
   - Controls: "Start Bot", "Stop Bot"
 - **Tech:** React + TypeScript + React Router
@@ -308,12 +322,13 @@ Both frontends consume the same:
 
 | Service | Used In | Purpose |
 |---------|---------|---------|
-| Daily.co | 01, 02, 03, 04 | WebRTC transport |
+| Daily.co | 01, 02, 03 | WebRTC transport |
 | OpenAI | All | LLM (GPT-4o) + STT (Whisper) |
-| Google Gemini | 04, 10 | Alternate LLM |
+| Google Gemini | 10 | Alternate LLM |
 | Cartesia or ElevenLabs | All | TTS |
 | Google Calendar API | 02 | Tool chain demo |
-| Firebase Realtime DB | 03 | Real-time UI updates via observers |
+| Firebase Realtime DB | 03, 04 | Real-time UI updates via observers |
+| Twilio | 04 | PSTN phone call transport |
 | Recall.ai | 06, 10c | Meeting bot API |
 | Tavus | 07, 08 | Video avatar (iframe + custom WebRTC) |
 | HeyGen | 09 | Video avatar |
@@ -325,7 +340,7 @@ Both frontends consume the same:
 | Phase | Examples | Effort |
 |-------|----------|--------|
 | **Phase 1 — Core** | 01 Basic, 02 Tool Chain, 03 Observers | Foundation: Daily.co works → make it useful → see what's happening |
-| **Phase 2 — Models** | 04 Model Switching | Show LLM flexibility |
+| **Phase 2 — Phone** | 04 Twilio Phone Call | Show PSTN transport, no app required |
 | **Phase 3 — Inputs** | 05 WebSocket/Flutter, 06 Recall | Show transport flexibility |
 | **Phase 4 — Avatars** | 07 Tavus iframe, 08 Tavus WebRTC, 09 HeyGen | Visual wow factor + WebRTC deep-dive |
 | **Phase 5 — Advanced** | 10a-d | Production patterns |
@@ -339,7 +354,7 @@ Both frontends consume the same:
 3. **Example 01** (3 min) — Build a voice bot from scratch with Daily.co, talk to it live
 4. **Example 02** (3 min) — "Let's make it useful" — add Google Calendar tools, ask the bot about your schedule
 5. **Example 03** (2 min) — "Let's see what's happening" — observers push live transcript to UI via Firebase Realtime DB
-6. **Example 04** (2 min) — "What if I want a different model?" — select from a dropdown, bot uses that LLM
+6. **Example 04** (2 min) — "What about a phone call?" — dial a Twilio number, bot answers, full voice conversation over PSTN
 7. **Example 05** (3 min) — "What about mobile?" — Flutter app with bidirectional WebSocket audio, waveform animations, Firebase transcript
 8. **Example 06** (3 min) — "What about existing meetings?" — Recall.ai bot joins a Zoom/Meet call
 9. **Example 07** (2 min) — "What about a human face?" — Tavus avatar, iframe embed, one transport swap
@@ -381,13 +396,14 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [ ] Update `README.md`: add Example 03 setup (Firebase config)
 - [x] Write `backend/examples/03_observers_ui/WALKTHROUGH.md`: observer pattern, Firebase write, frontend listener, data flow diagram
 
-#### Example 04: Model Switching
-- [x] Implement backend (`backend/examples/04_model_switching/`)
-- [x] Implement web-app model dropdown
-- [ ] Implement mobile-app model dropdown
-- [ ] Verify: selecting different models works, bot responds with chosen LLM
-- [ ] Update `README.md`: add Example 04 setup (Gemini, Anthropic keys)
-- [x] Write `backend/examples/04_model_switching/WALKTHROUGH.md`: LLM factory pattern, provider selection, data flow diagram
+#### Example 04: Twilio Phone Call
+- [x] Implement backend (`backend/examples/04_twilio_phone/`) — `FastAPIWebsocketTransport` + `TwilioFrameSerializer`, mulaw audio handling, Twilio Media Streams WebSocket endpoint
+- [x] Implement web-app support — show call status and live transcript via Firebase
+- [x] Carry forward Google Calendar tool chain (same as Example 02–03)
+- [x] Carry forward Firebase observer (same as Example 03)
+- [ ] Verify: dial the Twilio number, bot answers and has a full voice conversation
+- [ ] Update `README.md`: add Example 04 setup (Twilio keys, webhook config)
+- [x] Write `backend/examples/04_twilio_phone/WALKTHROUGH.md`: Twilio Media Streams architecture, mulaw encoding, FastAPI WS endpoint, data flow diagram
 
 #### Example 05: WebSocket Transport — Flutter App
 - [x] Implement backend (`backend/examples/05_websocket_flutter/`)

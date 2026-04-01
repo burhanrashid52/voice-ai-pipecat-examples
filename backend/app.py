@@ -1,6 +1,7 @@
 import asyncio
 import importlib.util
 import os
+import sys
 import uuid
 from contextlib import asynccontextmanager
 
@@ -8,10 +9,14 @@ import aiohttp
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from loguru import logger
 
 from pipecat.transports.daily.utils import DailyRESTHelper
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../.env"))
+
+logger.remove(0)
+logger.add(sys.stderr, level="DEBUG")
 
 # ---------------------------------------------------------------------------
 # Shared state
@@ -99,7 +104,7 @@ def _load_router(example_folder: str):
 daily_bot_router = _load_router("01_basic_daily")
 calendar_bot_router = _load_router("02_tool_chain")
 transcript_bot_router = _load_router("03_observers_ui")
-model_switching_router = _load_router("04_model_switching")
+phone_bot_router = _load_router("04_twilio_phone")
 websocket_bot_router = _load_router("05_websocket_flutter")
 meeting_bot_router = _load_router("06_recall_meeting")
 avatar_iframe_router = _load_router("07_avatar_tavus")
@@ -108,7 +113,7 @@ avatar_webrtc_router = _load_router("08_avatar_tavus_webrtc")
 app.include_router(daily_bot_router)
 app.include_router(calendar_bot_router)
 app.include_router(transcript_bot_router)
-app.include_router(model_switching_router)
+app.include_router(phone_bot_router)
 app.include_router(websocket_bot_router)
 app.include_router(meeting_bot_router)
 app.include_router(avatar_iframe_router)

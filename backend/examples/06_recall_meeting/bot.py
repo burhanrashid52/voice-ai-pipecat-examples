@@ -67,12 +67,6 @@ from pipecat.transports.websocket.fastapi import (
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../../../.env"))
 
-try:
-    logger.remove(0)
-except ValueError:
-    pass
-logger.add(__import__("sys").stderr, level="DEBUG")
-
 
 # ---------------------------------------------------------------------------
 # Recall frame serializer

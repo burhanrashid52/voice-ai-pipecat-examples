@@ -1,7 +1,6 @@
 import asyncio
 import json
 import os
-import sys
 import time
 
 import firebase_admin
@@ -33,8 +32,7 @@ from pipecat.transports.websocket.server import WebsocketServerParams, Websocket
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../../../.env"))
 
-logger.remove(0)
-logger.add(sys.stderr, level="DEBUG")
+
 
 
 # ---------------------------------------------------------------------------

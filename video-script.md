@@ -12,7 +12,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Talk track:**
 - "Hey everyone, today I'm going to walk you through Pipecat — an open-source Python framework for building real-time voice and multimodal conversational AI agents."
-- "We're going to start with the simplest possible example and progressively add features — tool calling, real-time UI updates, model switching, mobile apps, meeting bots, and even human avatars."
+- "We're going to start with the simplest possible example and progressively add features — tool calling, real-time UI updates, phone calls over PSTN, mobile apps, meeting bots, and even human avatars."
 - "By the end, you'll see how flexible Pipecat is and how quickly you can build production-grade voice AI."
 - "Everything I show today is in this repo — link in the description."
 
@@ -171,37 +171,43 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 6. Example 04: Model Switching (2 min)
+## 6. Example 04: Twilio Phone Call (2 min)
 
-**On screen:** Code editor + web app with model dropdown
+**On screen:** Code editor + web app transcript panel + phone
 
 ### Step 6a: New API Keys
 **Talk track:**
-- "What if you want to use a different LLM? Let's add model switching."
-- "We need two new keys:"
-  - **Google Gemini** — "Go to aistudio.google.com, create an API key"
-  - **Anthropic Claude** — "Go to console.anthropic.com, create an API key"
-- "Everything else carries over."
+- "What if you want your bot to answer a regular phone call? No app, no browser — just a phone number. That's Twilio."
+- "Three new keys:"
+  - **Twilio Account SID** — "Go to console.twilio.com, it's right on the dashboard"
+  - **Twilio Auth Token** — "Same page, right next to Account SID"
+  - **Twilio Phone Number** — "Buy a number in the Twilio console — it's a few cents a month"
+- "Everything else carries over. No Daily key needed for this one."
 
-**Show:** Google AI Studio and Anthropic Console briefly.
+**Show:** Twilio console dashboard, Phone Numbers page.
 
 ### Step 6b: Code Walkthrough
 **Talk track:**
-- "On the frontend, we add a dropdown — OpenAI, Gemini, or Claude."
-- "When you click Start Bot, the selected model is sent as a parameter to the backend API."
-- "The backend instantiates the right LLM service based on that parameter. That's it — no pipeline changes, no restart logic."
+- "Twilio's Media Streams feature sends us the caller's audio as raw mulaw PCM over a WebSocket connection. We expose a WebSocket endpoint — Pipecat's `TwilioTransport` wraps that socket and handles the encoding/decoding."
+- "The pipeline is identical to every other example: `transport.input() → STT → LLM → TTS → transport.output()`. We didn't touch the pipeline — just the transport."
+- "We also expose an HTTP endpoint for Twilio's Voice webhook. When someone dials our number, Twilio hits that endpoint and we return TwiML — a small XML blob that tells Twilio to start a Media Stream to our WebSocket URL."
+- "The Firebase transcript observer carries over unchanged — the web dashboard shows the live transcript of the phone call."
 
-**Show:** Frontend dropdown code, backend model selection logic.
+**Key code lines:**
+- `backend/examples/04_twilio_phone/bot.py` — `TwilioTransport(websocket, ...)` and pipeline setup
+- `backend/examples/04_twilio_phone/router.py` — `POST /api/phone-bot/incoming` (TwiML response) and `WS /api/phone-bot/ws` (Media Streams endpoint)
+
+**Show:** TwiML response in router, `TwilioTransport` constructor, pipeline code (unchanged from earlier examples).
 
 ### Step 6c: Live Demo
 **Talk track:**
-- "Let's start with OpenAI, ask a question."
-- Bot responds
-- "Now let's stop, switch to Gemini, start again, ask the same question."
-- Bot responds with Gemini's style
-- "Same pipeline, different brain. Pipecat makes this a config change, not a rewrite."
+- "I've got my Twilio number configured. Let me dial it live..."
+- Call the number from a real phone — show the incoming call connecting
+- "The bot picks up. Watch the transcript panel on the web app as we talk."
+- Have a short conversation, calendar tool if relevant
+- "A real phone call, processed by Pipecat, same pipeline as everything else. Transport-agnostic."
 
-**Show:** Dropdown selection, bot responding with different models.
+**Show:** Phone call audio, web app transcript updating in real time.
 
 ---
 
@@ -393,7 +399,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 - "So that's Pipecat. We went from a 30-line voice bot to a full-featured AI assistant with:"
   - "Tool calling for real-world actions"
   - "Real-time UI updates via Firebase"
-  - "Model switching with a dropdown"
+  - "Phone calls over PSTN via Twilio"
   - "Mobile apps over WebSocket"
   - "Meeting bots via Recall.ai"
   - "Human avatars with Tavus"

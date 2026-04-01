@@ -1,6 +1,5 @@
 import asyncio
 import os
-import sys
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
@@ -21,8 +20,6 @@ from pipecat.transports.daily.transport import DailyParams, DailyTransport
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../../../.env"))
 
-logger.remove(0)
-logger.add(sys.stderr, level="DEBUG")
 
 
 async def run_bot(room_url: str, token: str):

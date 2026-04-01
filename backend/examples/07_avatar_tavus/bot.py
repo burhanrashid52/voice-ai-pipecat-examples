@@ -18,7 +18,6 @@ Tavus handles avatar video rendering and lip-sync internally.
 
 import asyncio
 import os
-import sys
 
 import aiohttp
 from dotenv import load_dotenv
@@ -43,12 +42,6 @@ from pipecat.transports.tavus.transport import TavusParams, TavusTransport
 from tools.google_calendar import get_upcoming_events, create_event, CALENDAR_TOOLS
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../../../.env"))
-
-try:
-    logger.remove(0)
-except ValueError:
-    pass
-logger.add(sys.stderr, level="DEBUG")
 
 
 async def run_bot(conversation_url: str):

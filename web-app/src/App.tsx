@@ -2,7 +2,7 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router-do
 import DailyRoom from "./components/DailyRoom";
 import CalendarBot from "./components/CalendarBot";
 import ObserversUI, { TranscriptPanel, type Message } from "./components/ObserversUI";
-import ModelSwitching from "./components/ModelSwitching";
+import PhoneBot, { PhoneTranscriptPanel } from "./components/PhoneBot";
 import WebSocketFlutter, { WebSocketTranscriptPanel } from "./components/WebSocketFlutter";
 import RecallMeeting, { RecallTranscriptPanel } from "./components/RecallMeeting";
 import TavusAvatar from "./components/TavusAvatar";
@@ -13,7 +13,7 @@ const EXAMPLES = [
   { path: "/daily-bot", label: "01 — Basic Daily.co Bot" },
   { path: "/calendar-bot", label: "02 — Tool Chain: Google Calendar" },
   { path: "/transcript-bot", label: "03 — Observers: Live Transcript" },
-  { path: "/model-switching", label: "04 — Model Switching" },
+  { path: "/phone-bot", label: "04 — Twilio Phone Call" },
   { path: "/websocket-bot", label: "05 — WebSocket Transport" },
   { path: "/meeting-bot", label: "06 — Recall.ai: Meeting Bot" },
   { path: "/avatar-iframe", label: "07 — Avatar: Tavus (iframe)" },
@@ -56,6 +56,10 @@ function Layout() {
           element={<TranscriptPanel messages={transcriptMessages} />}
         />
         <Route
+          path="/phone-bot"
+          element={<PhoneTranscriptPanel messages={transcriptMessages} />}
+        />
+        <Route
           path="/websocket-bot"
           element={<WebSocketTranscriptPanel messages={transcriptMessages} />}
         />
@@ -76,7 +80,10 @@ function Layout() {
             path="/transcript-bot"
             element={<ObserversUI onMessages={setTranscriptMessages} />}
           />
-          <Route path="/model-switching" element={<ModelSwitching />} />
+          <Route
+            path="/phone-bot"
+            element={<PhoneBot onMessages={setTranscriptMessages} />}
+          />
           <Route
             path="/websocket-bot"
             element={<WebSocketFlutter onMessages={setTranscriptMessages} />}
