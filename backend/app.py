@@ -50,7 +50,7 @@ def _start_ws_bot():
     if _ws_bot_task and not _ws_bot_task.done():
         _ws_bot_task.cancel()
     _WS_SESSION_ID = uuid.uuid4().hex
-    run_bot = _load_bot("05_websocket_flutter").run_bot
+    run_bot = _load_bot("04_websocket_flutter").run_bot
     _ws_bot_task = asyncio.create_task(
         run_bot("0.0.0.0", _WS_PORT, _WS_SESSION_ID)
     )
@@ -104,8 +104,8 @@ def _load_router(example_folder: str):
 daily_bot_router = _load_router("01_basic_daily")
 calendar_bot_router = _load_router("02_tool_chain")
 transcript_bot_router = _load_router("03_observers_ui")
-phone_bot_router = _load_router("04_twilio_phone")
-websocket_bot_router = _load_router("05_websocket_flutter")
+websocket_bot_router = _load_router("04_websocket_flutter")
+phone_bot_router = _load_router("05_twilio_phone")
 meeting_bot_router = _load_router("06_recall_meeting")
 avatar_iframe_router = _load_router("07_avatar_tavus")
 avatar_webrtc_router = _load_router("08_avatar_tavus_webrtc")

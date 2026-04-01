@@ -29,12 +29,12 @@ pipecate-demo-examples/
 │       ├── 03_observers_ui/
 │       │   ├── bot.py
 │       │   └── router.py           # /api/transcript-bot/*
-│       ├── 04_twilio_phone/
-│       │   ├── bot.py
-│       │   └── router.py           # /api/phone-bot/*
-│       ├── 05_websocket_flutter/
+│       ├── 04_websocket_flutter/
 │       │   ├── bot.py
 │       │   └── router.py           # /api/websocket-bot/*
+│       ├── 05_twilio_phone/
+│       │   ├── bot.py
+│       │   └── router.py           # /api/phone-bot/*
 │       ├── 06_recall_meeting/
 │       │   ├── bot.py
 │       │   └── router.py           # /api/meeting-bot/*
@@ -397,23 +397,23 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [x] Write `backend/examples/03_observers_ui/WALKTHROUGH.md`: observer pattern, Firebase write, frontend listener, data flow diagram
 
 #### Example 04: WebSocket Transport — Flutter App
-- [x] Implement backend (`backend/examples/05_websocket_flutter/`)
+- [x] Implement backend (`backend/examples/04_websocket_flutter/`)
 - [x] Implement mobile-app WebSocket audio (bidirectional) — `mobile-app/lib/services/pipecat_websocket.dart`
 - [x] Implement mobile-app audio waveform animations — `mobile-app/lib/widgets/waveform_widget.dart`
 - [x] Implement mobile-app Firebase transcript — `mobile-app/lib/services/firebase_transcript.dart`
 - [x] Implement web-app support (ws_url display + Firebase transcript panel)
 - [ ] Verify: full voice conversation over WebSocket from Flutter
 - [ ] Update `README.md`: add Example 04 setup
-- [x] Write `backend/examples/05_websocket_flutter/WALKTHROUGH.md`: transport swap, protobuf wire format, Flutter audio flow, data flow diagram
+- [x] Write `backend/examples/04_websocket_flutter/WALKTHROUGH.md`: transport swap, protobuf wire format, Flutter audio flow, data flow diagram
 
 #### Example 05: Twilio Phone Call
-- [x] Implement backend (`backend/examples/04_twilio_phone/`) — `FastAPIWebsocketTransport` + `TwilioFrameSerializer`, mulaw audio handling, Twilio Media Streams WebSocket endpoint
+- [x] Implement backend (`backend/examples/05_twilio_phone/`) — `FastAPIWebsocketTransport` + `TwilioFrameSerializer`, mulaw audio handling, Twilio Media Streams WebSocket endpoint
 - [x] Implement web-app support — show call status and live transcript via Firebase
 - [x] Carry forward Google Calendar tool chain (same as Examples 02–03)
 - [x] Carry forward Firebase observer (same as Example 03)
 - [ ] Verify: dial the Twilio number, bot answers and has a full voice conversation
 - [ ] Update `README.md`: add Example 05 setup (Twilio keys, webhook config)
-- [x] Write `backend/examples/04_twilio_phone/WALKTHROUGH.md`: Twilio Media Streams architecture, mulaw encoding, FastAPI WS endpoint, data flow diagram
+- [x] Write `backend/examples/05_twilio_phone/WALKTHROUGH.md`: Twilio Media Streams architecture, mulaw encoding, FastAPI WS endpoint, data flow diagram
 
 #### Example 06: Recall.ai — Meeting Bot
 - [x] Implement backend (`backend/examples/06_recall_meeting/`)

@@ -36,8 +36,8 @@ Each branch is created from `master` (not chained from the previous example), so
 | `example-1-basic-daily` | Basic Daily.co voice bot | Daily transport, STT, LLM, TTS, VAD |
 | `example-2-tool-chain` | Google Calendar tool chain | Function calling, tool execution |
 | `example-3-observers-ui` | Transcript UI with observers | Firebase observer, transcript display |
-| `example-4-model-switching` | Live model switching | Hot-swap LLM during conversation |
-| `example-5-websocket-flutter` | WebSocket + Flutter mobile | WebSocket transport, mobile client |
+| `example-4-websocket-flutter` | WebSocket + Flutter mobile | WebSocket transport, mobile client |
+| `example-5-twilio-phone` | Twilio phone call | PSTN transport, mulaw audio |
 | `example-6-recall-meeting` | Recall.ai meeting bot | Recall API, meeting join |
 | `example-7-avatar-tavus` | Tavus avatar (iframe) | Tavus CVI, iframe embed |
 | `example-8-avatar-tavus-webrtc` | Tavus avatar (WebRTC) | Custom WebRTC integration |
@@ -131,33 +131,7 @@ Work through one example at a time. Test before moving to the next.
 
 ---
 
-### Step 4 — `example-4-model-switching`
-
-**Branch from:** `master`
-
-**Backend changes:**
-- Move `backend/examples/04_model_switching/bot.py` → `backend/bot.py`
-- Move `backend/examples/04_model_switching/router.py` → `backend/router.py`
-- Simplify `backend/app.py` — only load example 04's router
-- Remove `backend/examples/` directory entirely
-- Remove `backend/tools/`, `backend/observers/`
-- Keep `backend/api/daily.py`
-
-**Frontend changes:**
-- Remove all components except `ModelSwitching.tsx`
-- Simplify app to only render `ModelSwitching`
-
-**Env:**
-- Trim `.env.example` to: `DAILY_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CARTESIA_API_KEY`
-
-**Docs:**
-- Update `WALKTHROUGH.md` path references
-
-**Test:** Verify model hot-swap works mid-conversation.
-
----
-
-### Step 5 — `example-5-websocket-flutter`
+### Step 4 — `example-4-websocket-flutter`
 
 **Branch from:** `master`
 
