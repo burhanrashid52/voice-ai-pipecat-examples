@@ -171,56 +171,16 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 ---
 
-## 6. Example 04: Twilio Phone Call (2 min)
-
-**On screen:** Code editor + web app transcript panel + phone
-
-### Step 6a: New API Keys
-**Talk track:**
-- "What if you want your bot to answer a regular phone call? No app, no browser — just a phone number. That's Twilio."
-- "Three new keys:"
-  - **Twilio Account SID** — "Go to console.twilio.com, it's right on the dashboard"
-  - **Twilio Auth Token** — "Same page, right next to Account SID"
-  - **Twilio Phone Number** — "Buy a number in the Twilio console — it's a few cents a month"
-- "Everything else carries over. No Daily key needed for this one."
-
-**Show:** Twilio console dashboard, Phone Numbers page.
-
-### Step 6b: Code Walkthrough
-**Talk track:**
-- "Twilio's Media Streams feature sends us the caller's audio as raw mulaw PCM over a WebSocket connection. We expose a WebSocket endpoint — Pipecat's `TwilioTransport` wraps that socket and handles the encoding/decoding."
-- "The pipeline is identical to every other example: `transport.input() → STT → LLM → TTS → transport.output()`. We didn't touch the pipeline — just the transport."
-- "We also expose an HTTP endpoint for Twilio's Voice webhook. When someone dials our number, Twilio hits that endpoint and we return TwiML — a small XML blob that tells Twilio to start a Media Stream to our WebSocket URL."
-- "The Firebase transcript observer carries over unchanged — the web dashboard shows the live transcript of the phone call."
-
-**Key code lines:**
-- `backend/examples/04_twilio_phone/bot.py` — `TwilioTransport(websocket, ...)` and pipeline setup
-- `backend/examples/04_twilio_phone/router.py` — `POST /api/phone-bot/incoming` (TwiML response) and `WS /api/phone-bot/ws` (Media Streams endpoint)
-
-**Show:** TwiML response in router, `TwilioTransport` constructor, pipeline code (unchanged from earlier examples).
-
-### Step 6c: Live Demo
-**Talk track:**
-- "I've got my Twilio number configured. Let me dial it live..."
-- Call the number from a real phone — show the incoming call connecting
-- "The bot picks up. Watch the transcript panel on the web app as we talk."
-- Have a short conversation, calendar tool if relevant
-- "A real phone call, processed by Pipecat, same pipeline as everything else. Transport-agnostic."
-
-**Show:** Phone call audio, web app transcript updating in real time.
-
----
-
-## 7. Example 05: WebSocket Transport — Flutter App (3 min)
+## 6. Example 04: WebSocket Transport — Flutter App (3 min)
 
 **On screen:** Code editor + Flutter app on device/emulator
 
-### Step 7a: API Keys
+### Step 6a: API Keys
 **Talk track:**
 - "No new keys for this one — and that's the point. We're dropping Daily.co entirely and using raw WebSocket transport instead."
 - "We still use OpenAI, Cartesia, and Firebase from before."
 
-### Step 7b: Code Walkthrough
+### Step 6b: Code Walkthrough
 **Talk track:**
 - "On the backend, we swap `DailyTransport` for `WebsocketServerTransport`. That's a one-line change in the pipeline."
 - "We also add a `ProtobufFrameSerializer` — that's how Pipecat encodes audio frames as binary Protocol Buffer messages over the wire. The Flutter app uses the same protobuf schema."
@@ -233,7 +193,7 @@ Detailed step-by-step script for recording the demo video. Each section includes
 
 **Show:** `bot.py` transport swap (highlight the single constructor change), `WebsocketServerParams` with `ProtobufFrameSerializer`, `app.py` `/api/websocket-bot/info` (port allocation, no Daily room), web UI showing `ws_url`, Flutter WebSocket + audio code, animation widgets.
 
-### Step 7c: Live Demo
+### Step 6c: Live Demo
 **Talk track:**
 - "Here's the Flutter app running on my phone. Watch the outgoing waveform as I speak..."
 - Speak into the phone — show outgoing animation
@@ -242,6 +202,46 @@ Detailed step-by-step script for recording the demo video. Each section includes
 - "The transcript updates on the phone just like on the web. Full voice AI, no Daily, no WebRTC — just a WebSocket."
 
 **Show:** Flutter app with waveform animations, live conversation, transcript updating.
+
+---
+
+## 7. Example 05: Twilio Phone Call (2 min)
+
+**On screen:** Code editor + web app transcript panel + phone
+
+### Step 7a: New API Keys
+**Talk track:**
+- "What if you want your bot to answer a regular phone call? No app, no browser — just a phone number. That's Twilio."
+- "Three new keys:"
+  - **Twilio Account SID** — "Go to console.twilio.com, it's right on the dashboard"
+  - **Twilio Auth Token** — "Same page, right next to Account SID"
+  - **Twilio Phone Number** — "Buy a number in the Twilio console — it's a few cents a month"
+- "Everything else carries over. No Daily key needed for this one."
+
+**Show:** Twilio console dashboard, Phone Numbers page.
+
+### Step 7b: Code Walkthrough
+**Talk track:**
+- "Twilio's Media Streams feature sends us the caller's audio as raw mulaw PCM over a WebSocket connection. We expose a WebSocket endpoint — Pipecat's `TwilioTransport` wraps that socket and handles the encoding/decoding."
+- "The pipeline is identical to every other example: `transport.input() → STT → LLM → TTS → transport.output()`. We didn't touch the pipeline — just the transport."
+- "We also expose an HTTP endpoint for Twilio's Voice webhook. When someone dials our number, Twilio hits that endpoint and we return TwiML — a small XML blob that tells Twilio to start a Media Stream to our WebSocket URL."
+- "The Firebase transcript observer carries over unchanged — the web dashboard shows the live transcript of the phone call."
+
+**Key code lines:**
+- `backend/examples/04_twilio_phone/bot.py` — `TwilioTransport(websocket, ...)` and pipeline setup
+- `backend/examples/04_twilio_phone/router.py` — `POST /api/phone-bot/incoming` (TwiML response) and `WS /api/phone-bot/ws` (Media Streams endpoint)
+
+**Show:** TwiML response in router, `TwilioTransport` constructor, pipeline code (unchanged from earlier examples).
+
+### Step 7c: Live Demo
+**Talk track:**
+- "I've got my Twilio number configured. Let me dial it live..."
+- Call the number from a real phone — show the incoming call connecting
+- "The bot picks up. Watch the transcript panel on the web app as we talk."
+- Have a short conversation, calendar tool if relevant
+- "A real phone call, processed by Pipecat, same pipeline as everything else. Transport-agnostic."
+
+**Show:** Phone call audio, web app transcript updating in real time.
 
 ---
 

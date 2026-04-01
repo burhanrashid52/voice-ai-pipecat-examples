@@ -30,7 +30,7 @@ _http_session: aiohttp.ClientSession | None = None
 # recall_bot_id -> { session_id, stop_event, pipeline_task }
 _recall_sessions: dict[str, dict] = {}
 
-# Example 05 — single always-on WebSocket bot
+# Example 04 — single always-on WebSocket bot
 _WS_PORT = int(os.getenv("WS_BOT_PORT", "8765"))
 _WS_SESSION_ID = uuid.uuid4().hex
 _ws_bot_task: asyncio.Task | None = None

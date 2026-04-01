@@ -1,8 +1,8 @@
-# Example 05 — WebSocket Transport: Flutter App
+# Example 04 — WebSocket Transport: Flutter App
 
-## What's new vs Example 04
+## What's new vs Example 03
 
-| Area | Examples 01–04 | Example 05 |
+| Area | Examples 01–03 | Example 04 |
 |------|---------------|------------|
 | Transport | `DailyTransport` (Daily.co WebRTC) | `WebsocketServerTransport` (raw WebSocket) |
 | Client | Daily.co iframe in browser | Flutter mobile app (or any WebSocket client) |
@@ -44,10 +44,10 @@ Flutter app                    Backend bot.py
 ### Transport swap
 
 ```python
-# Example 01–04 (Daily.co)
+# Example 01–03 (Daily.co)
 transport = DailyTransport(room_url, token, "DemoBot", DailyParams(...))
 
-# Example 05 (raw WebSocket)
+# Example 04 (raw WebSocket)
 transport = WebsocketServerTransport(
     host="0.0.0.0",
     port=8765,
@@ -132,6 +132,8 @@ Subscribe to `sessions/<session_id>/messages` in Firebase Realtime DB — same l
 
 ---
 
+---
+
 ## Protobuf wire format
 
 Pipecat uses Protocol Buffers for efficient binary serialization over WebSocket.
@@ -167,7 +169,7 @@ That's the whole point. Daily.co is convenient for WebRTC — it handles NAT tra
 | File | Purpose |
 |------|---------|
 | `backend/examples/05_websocket_flutter/bot.py` | WebSocket bot — transport swap + Firebase observer |
-| `backend/app.py` | `/api/05/start` and `/api/05/stop` endpoints |
+| `backend/app.py` | Always-on WebSocket bot lifecycle |
 | `web-app/src/components/WebSocketFlutter.tsx` | Web UI — shows ws_url, session_id, transcript |
-| `web-app/src/api/backendClient.ts` | `startBot05` / `stopBot05` |
+| `web-app/src/api/backendClient.ts` | WebSocket bot info + restart API calls |
 | `mobile-app/` | Flutter app — mic capture, WebSocket audio, waveform animations |

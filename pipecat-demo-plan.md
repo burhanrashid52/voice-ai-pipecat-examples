@@ -143,7 +143,25 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 
 ---
 
-### Example 04: Twilio Phone Call
+### Example 04: WebSocket Transport — Flutter App
+**Goal:** Replace Daily with raw WebSocket transport; full bidirectional audio via WebSocket from a Flutter app.
+
+- Use `WebSocketServerTransport` on the backend
+- Flutter app handles both input and output over WebSocket:
+  - **Input:** Capture microphone audio, stream raw audio frames to the Pipecat WebSocket
+  - **Output:** Receive TTS audio frames from the WebSocket, play them back on the device speaker
+- **UI animations:**
+  - Outgoing audio indicator — animated waveform/pulse when the user is speaking (mic active)
+  - Incoming audio indicator — animated waveform/pulse when the bot is responding (audio playing)
+- **Firebase Realtime DB:** Display the live transcript (user + bot messages) on the Flutter screen, same as web
+- **Carries forward:** Google Calendar tool chain from Example 02
+- **What we show:** Pipecat is transport-agnostic — full voice conversation over raw WebSocket, no Daily dependency, works in any mobile app
+
+**🔑 No new keys needed.** Reuses `OPENAI_API_KEY`, `CARTESIA_API_KEY`, Firebase config. (No Daily key — that's the point.)
+
+---
+
+### Example 05: Twilio Phone Call
 **Goal:** Show that Pipecat works over PSTN — a regular phone call, no app required. The bot picks up a Twilio phone number and has a full voice conversation with the caller.
 
 - Use Twilio's Media Streams (WebSocket) to receive/send audio from a live phone call
@@ -174,24 +192,6 @@ Pipeline([transport.input(), stt, llm, tts, transport.output()])
 | `TWILIO_PHONE_NUMBER` | Twilio Console → Phone Numbers → Buy a number |
 
 *Reuses from earlier:* `OPENAI_API_KEY`, `CARTESIA_API_KEY`, Firebase config
-
----
-
-### Example 05: WebSocket Transport — Flutter App
-**Goal:** Replace Daily with raw WebSocket transport; full bidirectional audio via WebSocket from a Flutter app.
-
-- Use `WebSocketServerTransport` on the backend
-- Flutter app handles both input and output over WebSocket:
-  - **Input:** Capture microphone audio, stream raw audio frames to the Pipecat WebSocket
-  - **Output:** Receive TTS audio frames from the WebSocket, play them back on the device speaker
-- **UI animations:**
-  - Outgoing audio indicator — animated waveform/pulse when the user is speaking (mic active)
-  - Incoming audio indicator — animated waveform/pulse when the bot is responding (audio playing)
-- **Firebase Realtime DB:** Display the live transcript (user + bot messages) on the Flutter screen, same as web
-- **Carries forward:** Google Calendar tool chain from Example 02
-- **What we show:** Pipecat is transport-agnostic — full voice conversation over raw WebSocket, no Daily dependency, works in any mobile app
-
-**🔑 No new keys needed.** Reuses `OPENAI_API_KEY`, `CARTESIA_API_KEY`, Firebase config. (No Daily key — that's the point.)
 
 ---
 
@@ -340,8 +340,8 @@ Both frontends consume the same:
 | Phase | Examples | Effort |
 |-------|----------|--------|
 | **Phase 1 — Core** | 01 Basic, 02 Tool Chain, 03 Observers | Foundation: Daily.co works → make it useful → see what's happening |
-| **Phase 2 — Phone** | 04 Twilio Phone Call | Show PSTN transport, no app required |
-| **Phase 3 — Inputs** | 05 WebSocket/Flutter, 06 Recall | Show transport flexibility |
+| **Phase 2 — Mobile** | 04 WebSocket/Flutter | Show transport flexibility — no Daily dependency |
+| **Phase 3 — Phone** | 05 Twilio Phone Call | Show PSTN transport, no app required |
 | **Phase 4 — Avatars** | 07 Tavus iframe, 08 Tavus WebRTC, 09 HeyGen | Visual wow factor + WebRTC deep-dive |
 | **Phase 5 — Advanced** | 10a-d | Production patterns |
 
@@ -354,8 +354,8 @@ Both frontends consume the same:
 3. **Example 01** (3 min) — Build a voice bot from scratch with Daily.co, talk to it live
 4. **Example 02** (3 min) — "Let's make it useful" — add Google Calendar tools, ask the bot about your schedule
 5. **Example 03** (2 min) — "Let's see what's happening" — observers push live transcript to UI via Firebase Realtime DB
-6. **Example 04** (2 min) — "What about a phone call?" — dial a Twilio number, bot answers, full voice conversation over PSTN
-7. **Example 05** (3 min) — "What about mobile?" — Flutter app with bidirectional WebSocket audio, waveform animations, Firebase transcript
+6. **Example 04** (3 min) — "What about mobile?" — Flutter app with bidirectional WebSocket audio, waveform animations, Firebase transcript
+7. **Example 05** (2 min) — "What about a phone call?" — dial a Twilio number, bot answers, full voice conversation over PSTN
 8. **Example 06** (3 min) — "What about existing meetings?" — Recall.ai bot joins a Zoom/Meet call
 9. **Example 07** (2 min) — "What about a human face?" — Tavus avatar, iframe embed, one transport swap
 10. **Example 08** (2 min) — "What if I want full control?" — same avatar, join via daily-js, custom `<video>` element
@@ -396,24 +396,24 @@ We implement **one example at a time**: build it, verify it works, update the RE
 - [ ] Update `README.md`: add Example 03 setup (Firebase config)
 - [x] Write `backend/examples/03_observers_ui/WALKTHROUGH.md`: observer pattern, Firebase write, frontend listener, data flow diagram
 
-#### Example 04: Twilio Phone Call
-- [x] Implement backend (`backend/examples/04_twilio_phone/`) — `FastAPIWebsocketTransport` + `TwilioFrameSerializer`, mulaw audio handling, Twilio Media Streams WebSocket endpoint
-- [x] Implement web-app support — show call status and live transcript via Firebase
-- [x] Carry forward Google Calendar tool chain (same as Example 02–03)
-- [x] Carry forward Firebase observer (same as Example 03)
-- [ ] Verify: dial the Twilio number, bot answers and has a full voice conversation
-- [ ] Update `README.md`: add Example 04 setup (Twilio keys, webhook config)
-- [x] Write `backend/examples/04_twilio_phone/WALKTHROUGH.md`: Twilio Media Streams architecture, mulaw encoding, FastAPI WS endpoint, data flow diagram
-
-#### Example 05: WebSocket Transport — Flutter App
+#### Example 04: WebSocket Transport — Flutter App
 - [x] Implement backend (`backend/examples/05_websocket_flutter/`)
 - [x] Implement mobile-app WebSocket audio (bidirectional) — `mobile-app/lib/services/pipecat_websocket.dart`
 - [x] Implement mobile-app audio waveform animations — `mobile-app/lib/widgets/waveform_widget.dart`
 - [x] Implement mobile-app Firebase transcript — `mobile-app/lib/services/firebase_transcript.dart`
 - [x] Implement web-app support (ws_url display + Firebase transcript panel)
 - [ ] Verify: full voice conversation over WebSocket from Flutter
-- [ ] Update `README.md`: add Example 05 setup
+- [ ] Update `README.md`: add Example 04 setup
 - [x] Write `backend/examples/05_websocket_flutter/WALKTHROUGH.md`: transport swap, protobuf wire format, Flutter audio flow, data flow diagram
+
+#### Example 05: Twilio Phone Call
+- [x] Implement backend (`backend/examples/04_twilio_phone/`) — `FastAPIWebsocketTransport` + `TwilioFrameSerializer`, mulaw audio handling, Twilio Media Streams WebSocket endpoint
+- [x] Implement web-app support — show call status and live transcript via Firebase
+- [x] Carry forward Google Calendar tool chain (same as Examples 02–03)
+- [x] Carry forward Firebase observer (same as Example 03)
+- [ ] Verify: dial the Twilio number, bot answers and has a full voice conversation
+- [ ] Update `README.md`: add Example 05 setup (Twilio keys, webhook config)
+- [x] Write `backend/examples/04_twilio_phone/WALKTHROUGH.md`: Twilio Media Streams architecture, mulaw encoding, FastAPI WS endpoint, data flow diagram
 
 #### Example 06: Recall.ai — Meeting Bot
 - [x] Implement backend (`backend/examples/06_recall_meeting/`)

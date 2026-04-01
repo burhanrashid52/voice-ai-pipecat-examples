@@ -64,7 +64,7 @@ export async function stopTranscriptBot(room_url: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Example 04 — Twilio Phone Call
+// Example 05 — Twilio Phone Call
 // ---------------------------------------------------------------------------
 
 export interface PhoneCallSession {
@@ -132,7 +132,7 @@ export async function stopModelSwitchingBot(room_url: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Example 05 — WebSocket Transport (always-on)
+// Example 04 — WebSocket Transport (always-on)
 // ---------------------------------------------------------------------------
 
 export interface WebSocketBotInfo {
