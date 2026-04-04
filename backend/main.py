@@ -1,7 +1,13 @@
 import asyncio
 import os
+import sys
 
+import aiohttp
+from contextlib import asynccontextmanager
 from dotenv import load_dotenv
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from loguru import logger
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -15,10 +21,18 @@ from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.openai.stt import OpenAISTTService
 from pipecat.transports.daily.transport import DailyParams, DailyTransport
+from pipecat.transports.daily.utils import DailyRESTHelper
 
-load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../../../.env"))
+from api.daily import create_room_with_tokens, delete_room
 
+load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../.env"))
 
+logger.remove(0)
+logger.add(sys.stderr, level="DEBUG")
+
+# ---------------------------------------------------------------------------
+# Bot
+# ---------------------------------------------------------------------------
 
 async def run_bot(room_url: str, token: str):
     transport = DailyTransport(
@@ -84,10 +98,62 @@ async def run_bot(room_url: str, token: str):
     await runner.run(task)
 
 
-if __name__ == "__main__":
-    import argparse
-    parser = argparse.ArgumentParser(description="Pipecat Basic Daily Bot")
-    parser.add_argument("-u", "--url", required=True, help="Daily room URL")
-    parser.add_argument("-t", "--token", required=True, help="Daily meeting token")
-    args = parser.parse_args()
-    asyncio.run(run_bot(args.url, args.token))
+# ---------------------------------------------------------------------------
+# Shared state
+# ---------------------------------------------------------------------------
+
+_bot_procs: dict[str, asyncio.Task] = {}
+_daily_helper: DailyRESTHelper | None = None
+_http_session: aiohttp.ClientSession | None = None
+
+
+# ---------------------------------------------------------------------------
+# Lifespan
+# ---------------------------------------------------------------------------
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _daily_helper, _http_session
+    _http_session = aiohttp.ClientSession()
+    _daily_helper = DailyRESTHelper(
+        daily_api_key=os.environ["DAILY_API_KEY"],
+        daily_api_url=os.getenv("DAILY_API_URL", "https://api.daily.co/v1"),
+        aiohttp_session=_http_session,
+    )
+    yield
+    await _http_session.close()
+
+
+# ---------------------------------------------------------------------------
+# App
+# ---------------------------------------------------------------------------
+
+app = FastAPI(lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
+
+@app.post("/api/daily-bot/start")
+async def start():
+    room_url, bot_token, user_token = await create_room_with_tokens(_daily_helper)
+    _bot_procs[room_url] = asyncio.create_task(run_bot(room_url, bot_token))
+    return JSONResponse({"room_url": room_url, "token": user_token})
+
+
+@app.post("/api/daily-bot/stop")
+async def stop(room_url: str):
+    task = _bot_procs.pop(room_url, None)
+    if task:
+        task.cancel()
+    await delete_room(_daily_helper, room_url)
+    return JSONResponse({"stopped": True})
