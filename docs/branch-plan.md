@@ -60,6 +60,22 @@ pipecate-demo-examples/
 6. Remove React Router from `web-app/`; render the single example directly in `App.tsx`
 7. Strip all unrelated example components from `web-app/src/`
 8. Update `README.md` with example-specific setup and run instructions
+9. Remove leftover empty directories from disk (e.g. `backend/examples/`, `backend/observers/`, `backend/tools/`, `mobile-app/` build artifacts) — these are not tracked by git but persist after `git rm`
+
+---
+
+## Status
+
+| Branch | Status |
+|---|---|
+| `example-01-daily` | Done |
+| `example-02-google-calendar` | Not started |
+| `example-03-firebase` | Not started |
+| `example-04-websocket-flutter` | Not started |
+| `example-05-twilio` | Not started |
+| `example-06-recall` | Not started |
+| `example-07-tavus-iframe` | Not started |
+| `example-08-tavus-webrtc` | Not started |
 
 ---
 
