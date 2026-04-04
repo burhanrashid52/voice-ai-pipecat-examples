@@ -68,7 +68,7 @@ pipecate-demo-examples/
 │   │   │   └── firebase_transcript.dart # Firebase Realtime DB listener
 │   │   ├── screens/
 │   │   │   ├── home_screen.dart    # Example list
-│   │   │   └── websocket_screen.dart   # Example 05 UI
+│   │   │   └── websocket_screen.dart   # Example 04 UI
 │   │   └── widgets/
 │   │       └── waveform_widget.dart    # Animated bar waveform
 │   ├── android/
@@ -328,7 +328,7 @@ Both frontends consume the same:
 | Cartesia or ElevenLabs | All | TTS |
 | Google Calendar API | 02 | Tool chain demo |
 | Firebase Realtime DB | 03, 04 | Real-time UI updates via observers |
-| Twilio | 04 | PSTN phone call transport |
+| Twilio | 05 | PSTN phone call transport |
 | Recall.ai | 06, 10c | Meeting bot API |
 | Tavus | 07, 08 | Video avatar (iframe + custom WebRTC) |
 | HeyGen | 09 | Video avatar |

@@ -228,8 +228,8 @@ Detailed step-by-step script for recording the demo video. Each section includes
 - "The Firebase transcript observer carries over unchanged — the web dashboard shows the live transcript of the phone call."
 
 **Key code lines:**
-- `backend/examples/04_twilio_phone/bot.py` — `TwilioTransport(websocket, ...)` and pipeline setup
-- `backend/examples/04_twilio_phone/router.py` — `POST /api/phone-bot/incoming` (TwiML response) and `WS /api/phone-bot/ws` (Media Streams endpoint)
+- `backend/examples/05_twilio_phone/bot.py` — `TwilioTransport(websocket, ...)` and pipeline setup
+- `backend/examples/05_twilio_phone/router.py` — `POST /api/phone-bot/incoming` (TwiML response) and `WS /api/phone-bot/ws` (Media Streams endpoint)
 
 **Show:** TwiML response in router, `TwilioTransport` constructor, pipeline code (unchanged from earlier examples).
 
@@ -366,22 +366,17 @@ Detailed step-by-step script for recording the demo video. Each section includes
 **Talk track:**
 - "Finally, let me show you some advanced patterns you can build with Pipecat. These are all in the repo as standalone samples."
 
-**10b-i: Multi-Model Customer Support Agent**
-- "Here's a customer support bot that routes simple questions to a fast, cheap model and complex questions to a powerful one. It uses `LLMSwitcher` with automatic classification."
-
-**Show:** Routing logic code.
-
-**10b-ii: Travel Agent**
+**10b-i: Travel Agent**
 - "Here's a travel agent that combines multiple tools — calendar, flight search, hotel search — in a multi-turn conversation."
 
 **Show:** Multi-tool registration code.
 
-**10b-iii: Recall + Map Visualization**
+**10b-ii: Recall + Map Visualization**
 - "This one joins a meeting via Recall, extracts location mentions from the conversation, and plots them on a live map."
 
 **Show:** Location extraction + map rendering code.
 
-**10b-iv: Producer/Consumer**
+**10b-iii: Producer/Consumer**
 - "And this one shows how to scale — one producer pipeline feeding frames to multiple consumer pipelines. Useful for broadcasting or multi-tenant setups."
 
 **Show:** Producer/consumer architecture code.
@@ -399,8 +394,8 @@ Detailed step-by-step script for recording the demo video. Each section includes
 - "So that's Pipecat. We went from a 30-line voice bot to a full-featured AI assistant with:"
   - "Tool calling for real-world actions"
   - "Real-time UI updates via Firebase"
-  - "Phone calls over PSTN via Twilio"
   - "Mobile apps over WebSocket"
+  - "Phone calls over PSTN via Twilio"
   - "Meeting bots via Recall.ai"
   - "Human avatars with Tavus"
 - "And we barely scratched the surface — check out the advanced examples in the repo."
