@@ -110,9 +110,9 @@ Detailed step-by-step script for recording the demo video. Each section includes
 - "The pipeline is identical to Example 01 — we didn't touch transport, STT, or TTS. That's the point."
 
 **Key code lines:**
-- [`backend/examples/02_tool_chain/bot.py:109`](backend/examples/02_tool_chain/bot.py) — `llm.register_function("get_upcoming_events", get_upcoming_events)`
-- [`backend/examples/02_tool_chain/bot.py:110`](backend/examples/02_tool_chain/bot.py) — `llm.register_function("create_event", create_event)`
-- [`backend/examples/02_tool_chain/bot.py:169`](backend/examples/02_tool_chain/bot.py) — `context = OpenAILLMContext(messages, tools)` — tools list passed here
+- [`backend/examples/02_tool_chain/bot.py:109`](../backend/examples/02_tool_chain/bot.py) — `llm.register_function("get_upcoming_events", get_upcoming_events)`
+- [`backend/examples/02_tool_chain/bot.py:110`](../backend/examples/02_tool_chain/bot.py) — `llm.register_function("create_event", create_event)`
+- [`backend/examples/02_tool_chain/bot.py:169`](../backend/examples/02_tool_chain/bot.py) — `context = OpenAILLMContext(messages, tools)` — tools list passed here
 
 **Show:** Highlight `register_function` calls and the `tools` list in the code.
 
@@ -152,12 +152,12 @@ Detailed step-by-step script for recording the demo video. Each section includes
 - "On the frontend, a single `onValue` listener on that Firebase path re-renders the transcript panel every time a new message lands."
 
 **Key code lines:**
-- [`backend/examples/03_observers_ui/bot.py:44`](backend/examples/03_observers_ui/bot.py) — `FirebaseTranscriptObserver` class definition
-- [`backend/examples/03_observers_ui/bot.py:57`](backend/examples/03_observers_ui/bot.py) — `TranscriptionFrame` capture (user utterance)
-- [`backend/examples/03_observers_ui/bot.py:63`](backend/examples/03_observers_ui/bot.py) — `LLMTextFrame` accumulation (streaming tokens)
-- [`backend/examples/03_observers_ui/bot.py:67`](backend/examples/03_observers_ui/bot.py) — `LLMFullResponseEndFrame` triggers the Firebase write
-- [`backend/examples/03_observers_ui/bot.py:141`](backend/examples/03_observers_ui/bot.py) — `observers=[observer]` passed to `PipelineTask`
-- [`web-app/src/components/ObserversUI.tsx:55`](web-app/src/components/ObserversUI.tsx) — `onValue` Firebase listener in React
+- [`backend/examples/03_observers_ui/bot.py:44`](../backend/examples/03_observers_ui/bot.py) — `FirebaseTranscriptObserver` class definition
+- [`backend/examples/03_observers_ui/bot.py:57`](../backend/examples/03_observers_ui/bot.py) — `TranscriptionFrame` capture (user utterance)
+- [`backend/examples/03_observers_ui/bot.py:63`](../backend/examples/03_observers_ui/bot.py) — `LLMTextFrame` accumulation (streaming tokens)
+- [`backend/examples/03_observers_ui/bot.py:67`](../backend/examples/03_observers_ui/bot.py) — `LLMFullResponseEndFrame` triggers the Firebase write
+- [`backend/examples/03_observers_ui/bot.py:141`](../backend/examples/03_observers_ui/bot.py) — `observers=[observer]` passed to `PipelineTask`
+- [`web-app/src/components/ObserversUI.tsx:55`](../web-app/src/components/ObserversUI.tsx) — `onValue` Firebase listener in React
 
 **Show:** Observer class in editor, `PipelineTask(observers=[observer])`, Firebase write in `_write_message`, frontend `onValue` listener.
 
@@ -270,9 +270,9 @@ Detailed step-by-step script for recording the demo video. Each section includes
 **Key code lines:**
 - [`backend/routers/meeting_bot.py`](backend/routers/meeting_bot.py) — `POST /api/meeting-bot/start`: Recall bot creation with `realtime_endpoints` pointing to our WS endpoint
 - [`backend/routers/meeting_bot.py`](backend/routers/meeting_bot.py) — `WS /api/meeting-bot/ws/{session_id}`: Recall connects here; passes socket to `run_recall_bot()`
-- [`backend/examples/06_recall_meeting/bot.py`](backend/examples/06_recall_meeting/bot.py) — `RecallFrameSerializer.deserialize()`: decodes Recall JSON events → `InputAudioRawFrame`
-- [`backend/examples/06_recall_meeting/bot.py`](backend/examples/06_recall_meeting/bot.py) — `RecallFrameSerializer.serialize()`: encodes TTS audio frames → JSON for any listening client
-- [`web-app/src/components/RecallMeeting.tsx`](web-app/src/components/RecallMeeting.tsx) — meeting URL input, status poll, Firebase transcript panel
+- [`backend/examples/06_recall_meeting/bot.py`](../backend/examples/06_recall_meeting/bot.py) — `RecallFrameSerializer.deserialize()`: decodes Recall JSON events → `InputAudioRawFrame`
+- [`backend/examples/06_recall_meeting/bot.py`](../backend/examples/06_recall_meeting/bot.py) — `RecallFrameSerializer.serialize()`: encodes TTS audio frames → JSON for any listening client
+- [`web-app/src/components/RecallMeeting.tsx`](../web-app/src/components/RecallMeeting.tsx) — meeting URL input, status poll, Firebase transcript panel
 
 **Show:** `realtime_endpoints` config in `app.py`, `RecallFrameSerializer` class (both methods) in `bot.py`, Firebase transcript panel in `RecallMeeting.tsx`.
 
