@@ -70,12 +70,12 @@ pipecate-demo-examples/
 |---|---|
 | `example-01-daily` | Done |
 | `example-02-google-calendar` | Done |
-| `example-03-firebase` | Not started |
-| `example-04-websocket-flutter` | Not started |
-| `example-05-twilio` | Not started |
-| `example-06-recall` | Not started |
-| `example-07-tavus-iframe` | Not started |
-| `example-08-tavus-webrtc` | Not started |
+| `example-03-firebase` | Done |
+| `example-04-websocket-flutter` | Done |
+| `example-05-twilio` | Done |
+| `example-06-recall` | Done |
+| `example-07-tavus-iframe` | Done |
+| `example-08-tavus-webrtc` | Done |
 
 ---
 
