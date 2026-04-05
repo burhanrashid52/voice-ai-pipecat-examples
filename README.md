@@ -1,22 +1,22 @@
-# Example 07 — Human Avatar: Tavus CVI (iframe)
+# Example 08 — Human Avatar: Tavus CVI (Custom WebRTC)
 
-A Pipecat voice + calendar bot with a **talking video avatar** powered by [Tavus CVI](https://tavus.io). The backend uses `TavusTransport` — no Daily.co room is created manually. Tavus manages the conversation room internally and returns a `conversation_url`. The browser embeds this URL in an `<iframe>`, giving the user a full Tavus-hosted avatar experience.
+Same Pipecat pipeline as Example 07. The difference is entirely on the frontend: instead of embedding the `conversation_url` in an `<iframe>`, the browser uses **`@daily-co/daily-js`** to join the underlying Daily.co room programmatically. The avatar's video track is subscribed to and rendered in a plain `<video>` element — full UI control, no Tavus chrome, no iframe sandbox restrictions.
 
 ## Project Structure
 
 ```
 pipecate-demo-examples/
 ├── backend/
-│   ├── main.py                         # FastAPI app + Tavus routes + bot pipeline
+│   ├── main.py                             # FastAPI app + Tavus routes + bot pipeline
 │   ├── requirements.txt
 │   └── api/
-│       ├── tavus.py                    # Tavus REST helpers (create_conversation, end_conversation)
-│       └── google_calendar.py          # Google Calendar tool functions + tool list
+│       ├── tavus.py                        # Tavus REST helpers (create/end conversation)
+│       └── google_calendar.py              # Google Calendar tool functions + tool list
 ├── web-app/
 │   └── src/
 │       ├── App.tsx
 │       ├── api/backendClient.ts
-│       └── components/TavusAvatar.tsx  # Start Avatar + iframe
+│       └── components/TavusAvatarWebRTC.tsx  # daily-js + custom <video> render
 └── .env.example
 ```
 
@@ -37,11 +37,11 @@ cp .env.example .env
 | `CARTESIA_VOICE_ID` | Cartesia Dashboard → Voices → pick a voice → copy ID |
 | `TAVUS_API_KEY` | [Tavus Dashboard](https://platform.tavus.io) → API Keys |
 | `TAVUS_REPLICA_ID` | Tavus Dashboard → Replicas → pick a replica → copy ID |
-| `TAVUS_PERSONA_ID` | *(optional)* Tavus Dashboard → Personas — defaults to `pipecat-stream` |
+| `TAVUS_PERSONA_ID` | *(optional)* — defaults to `pipecat-stream` |
 | `GOOGLE_CALENDAR_CREDENTIALS` | Google Cloud Console → Service Account JSON (single-line) |
 | `GOOGLE_CALENDAR_ID` | `primary` or your shared calendar ID |
 
-No `DAILY_API_KEY`, no Firebase needed.
+Identical to Example 07 — no additional env vars needed.
 
 ### 2. Backend
 
@@ -61,17 +61,18 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, click **Start Avatar**, and wait a few seconds for the avatar to appear.
+Open http://localhost:5173, click **Start Avatar**, and the avatar video will appear directly in the page (no Tavus iframe).
 
 ---
 
 ## How it works
 
-1. Click **Start Avatar** — backend calls Tavus REST API to create a conversation, gets back `conversation_id` and `conversation_url`
-2. Backend spawns the `TavusTransport` bot pipeline as an asyncio task
-3. Browser embeds `conversation_url` in an `<iframe>` — Tavus handles UI, video rendering, and lip-sync
-4. Talk to the avatar — audio goes through Pipecat: STT → LLM (+calendar tools) → TTS → Tavus lip-sync
-5. Click **Stop Avatar** to end the session
+1. Click **Start Avatar** — backend creates a Tavus conversation, returns `conversation_url`
+2. Browser calls `daily-js` `createCallObject()` and joins the `tavus.daily.co/...` room programmatically
+3. `daily-js` handles SDP exchange and ICE negotiation with Daily's infrastructure
+4. When the avatar's video track starts, it is subscribed to and rendered in a `<video>` element
+5. Talk to the avatar — same Pipecat pipeline as Example 07 (STT → LLM → TTS → Tavus lip-sync)
+6. Click **Stop Avatar** to leave the room and end the session
 
 ---
 
@@ -80,36 +81,33 @@ Open http://localhost:5173, click **Start Avatar**, and wait a few seconds for t
 ### The big picture
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│  Browser (React)                                                 │
-│  TavusAvatar.tsx  ──POST /api/avatar-iframe/start──►             │
-└──────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────┐
+│  Browser (React)                                                  │
+│  TavusAvatarWebRTC.tsx  ──POST /api/avatar-webrtc/start──►        │
+└───────────────────────────────────────────────────────────────────┘
                                 │
                                 ▼
-┌──────────────────────────────────────────────────────────────────┐
-│  FastAPI  (main.py)                                              │
-│  1. create_conversation()  → conversation_id, conversation_url  │
-│  2. asyncio.create_task(run_bot(conversation_url))              │
-│  3. return { conversation_id, conversation_url }  ───────────►  │
-└──────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────┐
+│  FastAPI  (main.py)                                               │
+│  1. create_conversation()  → conversation_id, conversation_url   │
+│  2. asyncio.create_task(run_bot(conversation_url))               │
+│  3. return { conversation_id, conversation_url }  ─────────────► │
+└───────────────────────────────────────────────────────────────────┘
                 │                              │
                 │                              ▼
-                │                 Browser embeds <iframe src={conversation_url}>
-                │                 User sees Tavus avatar UI, speaks
+                │  Browser:  Daily.createCallObject()
+                │            call.join({ url: conversation_url })
+                │            SDP offer/answer + ICE via Daily.co infrastructure
+                │            subscribe to avatar video track
+                │            render track in <video> element
                 │
-                ▼  TavusTransport connects to Tavus room (WebRTC via Daily.co)
-┌──────────────────────────────────────────────────────────────────┐
-│  Bot pipeline  (run_bot in main.py)                              │
-│                                                                  │
-│  TavusTransport.input()                                          │
-│       │  AudioRawFrame (user's voice from Tavus room)           │
-│       ▼                                                          │
-│  SileroVAD → STT → LLM (+tools) → TTS                           │
-│       │  AudioRawFrame (TTS output)                              │
-│       ▼                                                          │
-│  TavusTransport.output()                                         │
-│       │  sends TTS audio to Tavus → avatar lip-syncs             │
-└──────────────────────────────────────────────────────────────────┘
+                ▼  TavusTransport connects to same Tavus room (WebRTC)
+┌───────────────────────────────────────────────────────────────────┐
+│  Bot pipeline  (run_bot in main.py) — identical to Example 07    │
+│                                                                   │
+│  TavusTransport.input() → VAD → STT → LLM (+tools) → TTS        │
+│  TavusTransport.output() → Tavus avatar lip-syncs to TTS audio   │
+└───────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -117,166 +115,124 @@ Open http://localhost:5173, click **Start Avatar**, and wait a few seconds for t
 ### Session lifecycle
 
 ```
-Browser                 FastAPI                 Tavus API
-   │                       │                       │
-   │── POST /start ────────►                       │
-   │                       │── POST /v2/conversations ──────────────►
-   │                       │   { replica_id, persona_id }           │
-   │                       │◄── { conversation_id,                  │
-   │                       │      conversation_url } ───────────────│
-   │                       │                       │
-   │                       │  asyncio.create_task(run_bot(conv_url))│
-   │                       │  TavusTransport connects to conv room  │
-   │                       │                       │
-   │◄── { conversation_id, │                       │
-   │      conversation_url }│                      │
-   │                       │                       │
-   │  <iframe src={conv_url}>                      │
-   │  user joins + speaks  │                       │
-   │                       │                       │
-   │── POST /stop ─────────►                       │
-   │   conversation_id=... │  task.cancel()        │
-   │                       │── POST /v2/conversations/{id}/end ─────►
-   │◄── { stopped } ───────│                       │
+Browser (daily-js)          FastAPI                 Tavus / Daily.co
+      │                        │                          │
+      │── POST /start ─────────►                          │
+      │                        │── POST /v2/conversations ─►
+      │                        │◄── { conv_id, conv_url } ─│
+      │                        │  run_bot(conv_url)        │
+      │                        │  TavusTransport joins room│
+      │◄── { conv_id, conv_url }│                          │
+      │                        │                          │
+      │  Daily.createCallObject()                          │
+      │  call.join({ url: conv_url })                      │
+      │──── SDP offer ─────────────────────────────────────►
+      │◄─── SDP answer ────────────────────────────────────│
+      │──── ICE candidates ────────────────────────────────►
+      │◄─── ICE candidates ────────────────────────────────│
+      │                        │                          │
+      │  "joined-meeting" event│                          │
+      │  "participant-joined"  │  (avatar joins as participant)
+      │  "track-started" (video)                          │
+      │  videoRef.current.srcObject = new MediaStream([track])
+      │                        │                          │
+      │  [conversation — user mic → Daily → bot pipeline → avatar lip-sync]
+      │                        │                          │
+      │  handleStop()          │                          │
+      │  call.leave() + call.destroy()                    │
+      │── POST /stop ──────────►                          │
+      │                        │  task.cancel()           │
+      │                        │── POST /conversations/{id}/end ──────────────►
+      │◄── { stopped } ────────│                          │
 ```
 
 ---
 
 ### The Pipecat pipeline
 
-```
-TavusTransport.input()      ← user audio from Tavus room (WebRTC via Daily.co)
-      │
-      │  AudioRawFrame
-      ▼
-[SileroVAD via LLMContextAggregatorPair]
-      │  user_params=LLMUserAggregatorParams(vad_analyzer=...)
-      ▼
-OpenAISTTService  (Whisper)       → TranscriptionFrame
-      │
-      ▼
-context_aggregator.user()
-      │  LLMContext  [system (added on_client_connected), ...history, user]
-      ▼
-OpenAILLMService  (GPT-4o + CALENDAR_TOOLS)
-      │
-      ├──[tool call]──────────► Calendar API → result_callback
-      └──[text chunks]────────► CartesiaTTSService
-                                      │
-                                      │  AudioRawFrame chunks
-                                      ▼
-                          TavusTransport.output()
-                                      │  audio → Tavus avatar lip-sync
-```
+Identical to Example 07. See that branch's walkthrough for the full frame-by-frame diagram.
 
 ```python
-transport = TavusTransport(
-    bot_name="PipecatBot",
-    api_key=os.environ["TAVUS_API_KEY"],
-    replica_id=os.environ["TAVUS_REPLICA_ID"],
-    persona_id=os.environ.get("TAVUS_PERSONA_ID", "pipecat-stream"),
-    session=session,   # aiohttp.ClientSession
-    params=TavusParams(
-        audio_in_enabled=True,
-        audio_out_enabled=True,
-        microphone_out_enabled=False,   # bot doesn't use local mic
-    ),
-)
+pipeline = Pipeline([
+    transport.input(),              # TavusTransport — user audio from Tavus room
+    stt,                            # OpenAI Whisper
+    context_aggregator.user(),      # LLMContextAggregatorPair
+    llm,                            # GPT-4o + CALENDAR_TOOLS
+    tts,                            # Cartesia TTS
+    transport.output(),             # TavusTransport — TTS audio → avatar lip-sync
+    context_aggregator.assistant(),
+])
 ```
 
-`microphone_out_enabled=False` tells `TavusTransport` not to capture local microphone audio on the backend — the bot's audio input comes from the remote participant (the user in the iframe).
+The backend is **identical to Example 07** — same `run_bot`, same `TavusTransport`, same tools, same event handlers.
 
 ---
 
 ### Key components
 
-#### Transport — `TavusTransport`
+#### Backend — `TavusTransport` (unchanged)
 
-```
-Tavus CVI room  (built on Daily.co WebRTC)
-      │  user audio stream
-      ▼
-TavusTransport
-      ├── input()   →  AudioRawFrame (user speech) into pipeline
-      ├── VAD       →  handled by LLMContextAggregatorPair (not transport params)
-      └── output()  ←  AudioRawFrame (TTS) → Tavus lip-sync engine
-```
-
-`TavusTransport` is a thin wrapper around Daily.co's WebRTC stack, pre-configured for Tavus rooms. The `conversation_url` is a `tavus.daily.co/...` room. Pipecat connects to it as a participant — the same way a user would join via the iframe, except the bot doesn't have a video track.
+See Example 07 walkthrough. The bot joins the same `tavus.daily.co/...` room, processes audio through the same pipeline, and sends TTS back to the avatar.
 
 ---
 
-#### Context setup — `LLMContext` + `LLMContextAggregatorPair`
+#### Frontend — `@daily-co/daily-js`
 
-```python
-context = LLMContext(tools=CALENDAR_TOOLS)
-context_aggregator = LLMContextAggregatorPair(
-    context,
-    user_params=LLMUserAggregatorParams(
-        vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.8)),
-    ),
-)
+```
+Daily.createCallObject({ audioSource: true, videoSource: false })
+      │
+      ▼
+call.join({ url: conversation_url })
+      │
+      │  SDP offer/answer + ICE via Daily.co
+      ▼
+"joining-meeting"   → update connection info label
+"joined-meeting"    → setStatus("active"), wait for avatar participant
+"participant-joined"→ avatar participant appears
+"track-started" (video, remote)
+      │
+      ▼
+videoRef.current.srcObject = new MediaStream([track])
+      │
+      ▼
+<video> element renders avatar stream
 ```
 
-Unlike Examples 01–05 which use `OpenAILLMContext` + `llm.create_context_aggregator()`, this example uses the lower-level `LLMContext` + `LLMContextAggregatorPair`. The difference: VAD is passed to the *aggregator* (`LLMUserAggregatorParams`) rather than to the transport. Both approaches are equivalent — this pattern is common when the transport doesn't natively support VAD params.
+```tsx
+const call = Daily.createCallObject({
+  audioSource: true,    // capture local mic for the conversation
+  videoSource: false,   // bot doesn't need our video
+});
 
-The system prompt is added dynamically in the `on_client_connected` handler (not at construction time):
+call.on("track-started", (event) => {
+  const p = event?.participant;
+  const track = event?.track;
+  if (!p || p.local || track?.kind !== "video") return;
+  videoRef.current.srcObject = new MediaStream([track]);
+});
 
-```python
-@transport.event_handler("on_client_connected")
-async def on_client_connected(transport, participant):
-    context.add_message({"role": "system", "content": "You are a friendly AI avatar..."})
-    context.add_message({"role": "user", "content": "Please greet the user warmly..."})
-    await task.queue_frames([LLMRunFrame()])
+await call.join({ url: session.conversation_url });
 ```
 
-`LLMRunFrame` triggers the LLM immediately (no waiting for user speech) — same effect as `LLMMessagesFrame` in earlier examples.
+`daily-js` is required because Tavus doesn't expose raw WebRTC signaling — the `conversation_url` is a Daily.co room, and the only way to join it programmatically is via the Daily SDK. `daily-js` wraps `RTCPeerConnection` and exposes the lifecycle as events.
 
 ---
 
-#### Tavus REST helper (`backend/api/tavus.py`)
+#### Why daily-js instead of an iframe
 
-```
-create_conversation()
-      │
-      ▼
-POST https://tavusapi.com/v2/conversations
-      { replica_id, persona_id }
-      │
-      ▼
-{ conversation_id, conversation_url }
+| | Example 07 (iframe) | Example 08 (daily-js) |
+|---|---|---|
+| Tavus UI chrome | Shown (controls, branding) | Hidden — full custom UI |
+| Avatar video | Inside iframe sandbox | In a `<video>` tag — style it freely |
+| Local mic capture | Handled by iframe | Captured by `daily-js` (browser permission) |
+| Custom overlays | Can't overlay the iframe | Any HTML/CSS over the `<video>` |
+| Complexity | Low — one `<iframe>` tag | Higher — WebRTC lifecycle events |
 
-end_conversation(conversation_id)
-      │
-      ▼
-POST https://tavusapi.com/v2/conversations/{id}/end
-```
-
-```python
-async def create_conversation() -> tuple[str, str]:
-    async with aiohttp.ClientSession() as session:
-        async with session.post(
-            "https://tavusapi.com/v2/conversations",
-            headers={"x-api-key": os.environ["TAVUS_API_KEY"], "Content-Type": "application/json"},
-            json={"replica_id": os.environ["TAVUS_REPLICA_ID"], "persona_id": os.environ.get("TAVUS_PERSONA_ID", "pipecat-stream")},
-        ) as resp:
-            data = await resp.json()
-    return data["conversation_id"], data["conversation_url"]
-```
+Use the iframe approach (Example 07) unless you need to control the UI around the avatar. Use custom WebRTC (Example 08) when you need to embed the avatar video inside a larger application with custom controls or overlays.
 
 ---
 
-### Event handlers
-
-```
-Tavus event                         Action
-─────────────────────────────────   ───────────────────────────────────────────────────
-on_client_connected            →    context.add_message(system prompt)
-                                    context.add_message(greeting prompt)
-                                    queue LLMRunFrame → bot speaks first
-
-on_client_disconnected         →    task.cancel()
-```
+### Event handlers (backend — unchanged from Example 07)
 
 ```python
 @transport.event_handler("on_client_connected")
@@ -295,74 +251,70 @@ async def on_client_disconnected(transport, participant):
 ### FastAPI server
 
 ```
-App startup (lifespan)
-      │
-      └── aiohttp.ClientSession  (shared)
-
-POST /api/avatar-iframe/start
+POST /api/avatar-webrtc/start
       │
       ├── create_conversation()  → conversation_id, conversation_url
       ├── asyncio.create_task(run_bot(conversation_url))
+      │   _bot_procs[f"08:{conversation_id}"] = task
       └── return { conversation_id, conversation_url }
 
-POST /api/avatar-iframe/stop?conversation_id=...
+POST /api/avatar-webrtc/stop?conversation_id=...
       │
       ├── task.cancel()
       └── end_conversation(conversation_id)
 ```
 
-```python
-@app.post("/api/avatar-iframe/start")
-async def start():
-    conversation_id, conversation_url = await create_conversation()
-    _bot_procs[conversation_id] = asyncio.create_task(run_bot(conversation_url))
-    return JSONResponse({"conversation_id": conversation_id, "conversation_url": conversation_url})
-```
+The only difference from Example 07's server: routes are `/api/avatar-webrtc/...` instead of `/api/avatar-iframe/...`, and the `_bot_procs` key is prefixed `"08:"` to avoid collisions if both examples run in the same process.
 
 ---
 
 ### React frontend
 
 ```
-TavusAvatar.tsx  state machine
+TavusAvatarWebRTC.tsx  state machine
       │
       ├── idle     →  "Start Avatar" button
-      ├── loading  →  "Starting avatar — this may take a few seconds…"
-      ├── active   →  <iframe src={conversation_url}> + "Stop Avatar" button
+      ├── loading  →  POST /api/avatar-webrtc/start in flight
+      ├── joining  →  "Joining Daily.co room…" + connection info label
+      ├── active   →  connection info label
+      │               <video> element (avatar stream)
+      │               "Stop Avatar" button
       └── error    →  error message + "Retry"
 ```
 
 ```ts
 // backendClient.ts
-startAvatarIframe()                       // POST /api/avatar-iframe/start → { conversation_id, conversation_url }
-stopAvatarIframe(conversation_id)         // POST /api/avatar-iframe/stop?conversation_id=...
+startAvatarWebRTC()                     // POST /api/avatar-webrtc/start → { conversation_id, conversation_url }
+stopAvatarWebRTC(conversation_id)       // POST /api/avatar-webrtc/stop?conversation_id=...
 ```
 
 ```tsx
-<iframe
-  src={session.conversation_url}
-  allow="microphone; camera; display-capture"
-  title="Tavus avatar conversation"
-  className="w-full h-[600px] rounded-xl border border-gray-700"
-/>
+// aspect-ratio video container with overlay placeholder
+<div className="relative bg-gray-900 rounded-xl overflow-hidden aspect-video max-w-2xl">
+  <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
+  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+    <p className="text-gray-600 text-sm">Waiting for avatar video track…</p>
+  </div>
+</div>
 ```
 
-The `conversation_url` is a `tavus.daily.co/...` URL. Unlike the Daily examples, there is no `?t=token` — Tavus rooms are publicly joinable via the URL alone. The iframe renders Tavus's built-in UI including the avatar video and controls.
+The overlay placeholder disappears automatically once the `<video>` element has a `srcObject` — no explicit conditional needed.
 
 ---
 
-### What's different from Example 06
+### What's different from Example 07
 
-| | Example 06 | Example 07 |
+| | Example 07 | Example 08 |
 |---|---|---|
-| Transport | `FastAPIWebsocketTransport` + Recall | `TavusTransport` |
-| Audio source | Meeting mixed audio via Recall WS | User in Tavus conversation room |
-| Avatar | None (audio-only) | Tavus video avatar with lip-sync |
-| Web UI | Meeting URL input + transcript | `<iframe>` embedding Tavus conversation |
-| Firebase | Required (transcript) | Not used |
-| Context type | `LLMContext` + `LLMContextAggregatorPair` | `LLMContext` + `LLMContextAggregatorPair` |
-| Session start | Recall deploys a bot | Tavus creates a conversation room |
-| New env vars | `RECALLAI_*` | `TAVUS_API_KEY`, `TAVUS_REPLICA_ID`, `TAVUS_PERSONA_ID` |
+| Frontend join method | `<iframe src={conversation_url}>` | `daily-js` `createCallObject()` + `call.join()` |
+| Avatar rendering | Inside Tavus iframe | Plain `<video>` element |
+| UI control | Tavus-managed chrome | Fully custom |
+| `audioSource` | Captured by iframe | Captured by `daily-js` |
+| Backend | Identical | Identical (same `run_bot`, same pipeline) |
+| Routes | `/api/avatar-iframe/...` | `/api/avatar-webrtc/...` |
+| New dependencies | None | `@daily-co/daily-js` npm package |
+
+This is a pure frontend change — the backend does not change at all.
 
 ---
 
@@ -370,9 +322,9 @@ The `conversation_url` is a `tavus.daily.co/...` URL. Unlike the Daily examples,
 
 | File | Purpose |
 |------|---------|
-| `backend/main.py` | FastAPI server — lifespan, `/api/avatar-iframe/start` + `/stop` routes, `run_bot` pipeline |
+| `backend/main.py` | FastAPI server — `/api/avatar-webrtc/start` + `/stop` routes + bot pipeline (identical to 07) |
 | `backend/api/tavus.py` | `create_conversation`, `end_conversation` Tavus REST helpers |
 | `backend/api/google_calendar.py` | Calendar tool functions and `CALENDAR_TOOLS` schema |
-| `web-app/src/components/TavusAvatar.tsx` | React state machine — Start Avatar, iframe embed, Stop Avatar |
-| `web-app/src/api/backendClient.ts` | `startAvatarIframe` / `stopAvatarIframe` HTTP calls |
+| `web-app/src/components/TavusAvatarWebRTC.tsx` | `daily-js` WebRTC lifecycle, video track subscription, `<video>` render |
+| `web-app/src/api/backendClient.ts` | `startAvatarWebRTC` / `stopAvatarWebRTC` HTTP calls |
 | `.env.example` | Template for all required env vars |
