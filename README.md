@@ -1,24 +1,23 @@
-# Example 04 — WebSocket Transport + Flutter
+# Example 05 — Twilio Phone Call
 
-A Pipecat voice + calendar bot that replaces Daily.co with a raw **WebSocket transport**. The bot runs as an always-on server process; the Flutter mobile app connects directly via WebSocket and communicates using Pipecat's Protobuf frame serializer. A live transcript is pushed to Firebase Realtime Database via the same observer pattern as Example 03.
+A Pipecat voice + calendar bot that works over a **regular phone call** — no browser, no app. The backend places an outbound Twilio call; when the callee picks up, Twilio opens a Media Streams WebSocket to the server and Pipecat processes audio in both directions. The live transcript appears on the web dashboard via Firebase.
 
 ## Project Structure
 
 ```
 pipecate-demo-examples/
 ├── backend/
-│   ├── main.py                         # FastAPI app + WebSocket bot (always-on)
+│   ├── main.py                         # FastAPI app + Twilio routes + bot pipeline
 │   ├── requirements.txt
 │   └── api/
+│       ├── twilio.py                   # Twilio REST helpers (make_call, hangup_call)
 │       ├── google_calendar.py          # Google Calendar tool functions + tool list
 │       └── firebase_observer.py        # FirebaseTranscriptObserver
-├── mobile-app/                         # Flutter app (connects via WebSocket)
-│   └── ...
 ├── web-app/
 │   └── src/
 │       ├── App.tsx
 │       ├── api/backendClient.ts
-│       └── components/WebSocketFlutter.tsx   # Dashboard: WS URL + transcript
+│       └── components/PhoneBot.tsx     # Phone number input + call status + transcript
 └── .env.example
 ```
 
@@ -37,13 +36,25 @@ cp .env.example .env
 | `OPENAI_API_KEY` | [OpenAI Platform](https://platform.openai.com/api-keys) |
 | `CARTESIA_API_KEY` | [Cartesia Dashboard](https://play.cartesia.ai) → API Keys |
 | `CARTESIA_VOICE_ID` | Cartesia Dashboard → Voices → pick a voice → copy ID |
-| `GOOGLE_CALENDAR_CREDENTIALS` | Google Cloud Console → Service Account JSON (single-line string) |
+| `TWILIO_ACCOUNT_SID` | [Twilio Console](https://console.twilio.com) → Account Info |
+| `TWILIO_AUTH_TOKEN` | Twilio Console → Account Info |
+| `TWILIO_PHONE_NUMBER` | Twilio Console → Phone Numbers → your number (E.164) |
+| `PUBLIC_BASE_URL` | Publicly reachable HTTPS URL for your server (e.g. ngrok) |
+| `PUBLIC_WS_BASE_URL` | Publicly reachable WSS URL for your server |
+| `GOOGLE_CALENDAR_CREDENTIALS` | Google Cloud Console → Service Account JSON (single-line) |
 | `GOOGLE_CALENDAR_ID` | `primary` or your shared calendar ID |
-| `FIREBASE_SERVICE_ACCOUNT` | Firebase Console → Service Account JSON (single-line string) |
+| `FIREBASE_SERVICE_ACCOUNT` | Firebase Console → Service Account JSON (single-line) |
 | `VITE_FIREBASE_DATABASE_URL` | Firebase Console → Realtime Database URL |
-| `WS_BOT_HOST` | *(optional)* LAN IP override — auto-detected if not set |
 
-No `DAILY_API_KEY` needed — this example uses WebSocket transport only.
+#### Public URL requirement
+
+Twilio must be able to reach your server over the internet to deliver TwiML webhooks and open the Media Streams WebSocket. Use [ngrok](https://ngrok.com) or a similar tunnel during development:
+
+```bash
+ngrok http 7860
+# Copy the https URL → PUBLIC_BASE_URL
+# Copy the wss URL  → PUBLIC_WS_BASE_URL
+```
 
 ### 2. Backend
 
@@ -63,21 +74,18 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 — the dashboard shows the WebSocket URL and session ID.
-
-### 4. Flutter app
-
-Open the `mobile-app/` folder in Android Studio or VS Code. The app fetches the WebSocket URL and session ID from the backend (`GET /api/websocket-bot/info`) and connects automatically.
+Open http://localhost:5173, enter a phone number (E.164 format, e.g. `+15551234567`), and click **Call**.
 
 ---
 
 ## How it works
 
-1. Backend starts — the WebSocket bot launches immediately as a background task (no "Start" button needed)
-2. Open the web dashboard — copy the WebSocket URL or let the Flutter app fetch it automatically
-3. Open the Flutter app on a device on the same LAN — it connects to the WebSocket and the bot greets you
-4. Speak into the phone — Pipecat pipeline runs on the server; TTS audio streams back over WebSocket
-5. The transcript panel on the web dashboard updates in real time via Firebase
+1. Enter a phone number and click **Call** — backend calls Twilio REST API to place an outbound call
+2. Your phone rings — pick up to connect
+3. Twilio fetches TwiML from `/api/phone-bot/twiml` and opens a Media Streams WebSocket to `/api/phone-bot/ws/{session_id}`
+4. Pipecat bot runs the pipeline: mulaw audio in → STT → LLM (+calendar tools) → TTS → mulaw audio out
+5. Live transcript appears in the web dashboard via Firebase
+6. Click **Hang Up** to end the call
 
 ---
 
@@ -86,37 +94,48 @@ Open the `mobile-app/` folder in Android Studio or VS Code. The app fetches the 
 ### The big picture
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│  Flutter app  (mobile)                                           │
-│  fetches GET /api/websocket-bot/info → { ws_url, session_id }   │
-│  connects ws://host:8765  via Pipecat Protobuf protocol          │
-└──────────────────────────────────────────────────────────────────┘
-                                │  WebSocket (Protobuf frames)
-                                ▼
-┌──────────────────────────────────────────────────────────────────┐
-│  Backend  (main.py)                                              │
-│  WebsocketServerTransport  listening on :8765                    │
-│                                                                  │
-│  Bot pipeline  (always-on, started at app startup)               │
-│  WebsocketServerTransport.input()                                │
-│       │  AudioRawFrame (Protobuf-decoded)                        │
-│       ▼                                                          │
-│  SileroVAD → STT → LLM (+tools) → TTS                           │
-│       │                                                          │
-│  WebsocketServerTransport.output()                               │
-│       │  AudioRawFrame → Protobuf → WAV header added             │
-│       ▼                                                          │
-│  Flutter app plays TTS audio                                     │
-│                                                                  │
-│  FirebaseTranscriptObserver  →  Firebase Realtime DB             │
-└──────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│  Browser (React)                                                    │
+│  PhoneBot.tsx  ──POST /api/phone-bot/call?to=+15551234567──►        │
+└─────────────────────────────────────────────────────────────────────┘
                                 │
-                                ▼  Firebase
-┌──────────────────────────────────────────────────────────────────┐
-│  Browser (React)                                                 │
-│  WebSocketFlutter.tsx  — shows ws_url + session_id               │
-│  auto-subscribes Firebase → live transcript panel                │
-└──────────────────────────────────────────────────────────────────┘
+                                ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  FastAPI  (main.py)                                                 │
+│  1. make_call(to, from, twiml_url)  → Twilio REST API              │
+│  2. returns { session_id, call_sid }  ──────────────────────────► │
+└─────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼  Twilio places outbound call
+┌─────────────────────────────────────────────────────────────────────┐
+│  Callee phone rings — picks up                                      │
+└─────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼  Twilio fetches TwiML
+┌─────────────────────────────────────────────────────────────────────┐
+│  FastAPI  GET/POST /api/phone-bot/twiml?session_id=...              │
+│  Returns: <Connect><Stream url="wss://.../ws/{session_id}"/></Connect>│
+└─────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼  Twilio opens Media Streams WebSocket
+┌─────────────────────────────────────────────────────────────────────┐
+│  FastAPI  WS /api/phone-bot/ws/{session_id}                         │
+│  1. wait for "start" event → extract stream_sid                     │
+│  2. asyncio.create_task(run_phone_bot(websocket, session_id, ...))  │
+│                                                                     │
+│  Bot pipeline:                                                      │
+│  FastAPIWebsocketTransport.input()                                  │
+│       │  mulaw JSON  →  TwilioFrameSerializer.deserialize()         │
+│       │  InputAudioRawFrame (PCM)                                   │
+│       ▼                                                             │
+│  SileroVAD → STT → LLM (+tools) → TTS                              │
+│       │  AudioRawFrame (PCM)                                        │
+│       ▼  TwilioFrameSerializer.serialize()                          │
+│  FastAPIWebsocketTransport.output()                                 │
+│       │  mulaw JSON → Twilio → callee speaker                       │
+│                                                                     │
+│  FirebaseTranscriptObserver → Firebase → web dashboard              │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -124,45 +143,46 @@ Open the `mobile-app/` folder in Android Studio or VS Code. The app fetches the 
 ### Session lifecycle
 
 ```
-App startup                 FastAPI                 Flutter app
-      │                        │                        │
-      │  lifespan()            │                        │
-      │  start_ws_bot()        │                        │
-      │  launch asyncio task ──►                        │
-      │  bot listens on :8765  │                        │
-      │                        │                        │
-                               │◄── GET /info ──────────│
-                               │── { ws_url, session_id }►
-                               │                        │
-                               │             ws://host:8765
-                               │◄── WebSocket connect ──│
-      │                        │                        │
-      │  on_client_connected ──►                        │
-      │  queue greeting prompt │                        │
-      │                        │                        │
-      │  [conversation loop]   │                        │
-      │                        │                        │
-                               │◄── POST /reset ────────│  (optional new session)
-                               │  cancel old task       │
-                               │  start new task        │
-                               │── { ws_url, session_id }►
+Browser             FastAPI             Twilio                  Callee phone
+   │                   │                  │                          │
+   │── POST /call ─────►                  │                          │
+   │   to=+15551234567  │                  │                          │
+   │                   │── REST: create call ──────────────────────► │
+   │                   │   url=twiml_url   │                         │ (phone rings)
+   │◄── { session_id,  │                  │                          │
+   │      call_sid } ──│                  │                          │
+   │                   │                  │                          │ (picks up)
+   │  subscribe Firebase                  │◄── GET /twiml ───────────│
+   │                   │── TwiML ─────────►                          │
+   │                   │  <Stream url=wss/ws/{id}>                   │
+   │                   │                  │── WS connect ────────────►
+   │                   │  read "start" event → stream_sid            │
+   │                   │  run_phone_bot(ws, session_id, stream_sid, call_sid)
+   │                   │                  │                          │
+   │  [conversation — mulaw frames via WebSocket ↔ Twilio ↔ phone]  │
+   │                   │                  │                          │
+   │── POST /stop ─────►                  │                          │
+   │   session_id=...  │  task.cancel()   │                          │
+   │                   │── hangup_call() ─►                          │
+   │◄── { stopped } ───│                  │                          │
 ```
-
-The bot starts once at app startup (in `lifespan`) — no per-session HTTP call to create a room. `POST /reset` cancels the current pipeline and starts a fresh one with a new session ID.
 
 ---
 
 ### The Pipecat pipeline
 
 ```
-WebsocketServerTransport.input()   ← Protobuf frames from Flutter
+FastAPIWebsocketTransport.input()   ← Twilio Media Streams WebSocket
       │
-      │  AudioRawFrame  (decoded from ProtobufFrameSerializer)
+      │  JSON: { event: "media", media: { payload: "<base64 mulaw>" } }
+      │
+      ▼  TwilioFrameSerializer.deserialize()
+      │  InputAudioRawFrame  (mulaw → PCM, 8 kHz)
       ▼
-[SileroVAD inside transport]  (stop_secs=0.8)
+[SileroVAD]  (stop_secs=0.8)
       │
       ▼
-OpenAISTTService  (Whisper)        → TranscriptionFrame
+OpenAISTTService  (Whisper)         → TranscriptionFrame
       │
       ▼
 context_aggregator.user()
@@ -173,96 +193,135 @@ OpenAILLMService  (GPT-4o + CALENDAR_TOOLS)
       ├──[tool call]──────────► Calendar API → result_callback
       └──[text chunks]────────► CartesiaTTSService
                                       │
-                                      │  AudioRawFrame chunks
+                                      │  AudioRawFrame (PCM)
                                       ▼
-                         WebsocketServerTransport.output()
-                                      │  Protobuf + WAV header
+                    TwilioFrameSerializer.serialize()
+                                      │  JSON: mulaw payload
                                       ▼
-                              Flutter app plays audio
+                    FastAPIWebsocketTransport.output()
+                                      │  → Twilio → callee speaker
 ```
 
 ```python
-transport = WebsocketServerTransport(
-    host=host,
-    port=port,
-    params=WebsocketServerParams(
+serializer = TwilioFrameSerializer(
+    stream_sid=stream_sid,
+    call_sid=call_sid,
+    account_sid=os.environ["TWILIO_ACCOUNT_SID"],
+    auth_token=os.environ["TWILIO_AUTH_TOKEN"],
+)
+
+transport = FastAPIWebsocketTransport(
+    websocket=websocket,
+    params=FastAPIWebsocketParams(
         audio_in_enabled=True,
         audio_out_enabled=True,
-        add_wav_header=True,
+        add_wav_header=False,   # Twilio wants raw mulaw, not WAV
         vad_enabled=True,
         vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.8)),
-        serializer=ProtobufFrameSerializer(),
+        serializer=serializer,
     ),
 )
 ```
 
-`add_wav_header=True` prepends a WAV header to each outgoing audio chunk so the Flutter audio player can decode it without knowing the sample rate in advance. `ProtobufFrameSerializer` is Pipecat's binary frame protocol used for efficient audio streaming over WebSocket.
+`TwilioFrameSerializer` handles the mulaw ↔ PCM conversion and knows how to hang up the call via the Twilio REST API (using `call_sid`) when the pipeline ends.
 
 ---
 
 ### Key components
 
-#### Transport — `WebsocketServerTransport`
+#### Transport — `FastAPIWebsocketTransport`
 
 ```
-Flutter app  (WebSocket client)
-      │  Protobuf binary frames
+Twilio Media Streams WebSocket
+      │  JSON events: "connected", "start", "media", "stop"
       ▼
-WebsocketServerTransport  (server listening on host:port)
-      ├── input()   → decodes Protobuf → AudioRawFrame into pipeline
-      ├── SileroVAD → gates pipeline at speech boundaries
-      └── output()  ← encodes AudioRawFrame → Protobuf + WAV header → client
+FastAPIWebsocketTransport  (wraps a FastAPI WebSocket object)
+      ├── input()   → deserializes media events → InputAudioRawFrame
+      └── output()  ← serializes AudioRawFrame → mulaw JSON → Twilio
 ```
 
-This replaces `DailyTransport` entirely. No Daily.co room is created. The bot is a plain TCP WebSocket server — any client that speaks the Protobuf protocol can connect.
+Unlike `WebsocketServerTransport` (Example 04) which *listens* for connections, `FastAPIWebsocketTransport` *accepts* a connection that FastAPI has already upgraded — the WebSocket is passed in as a constructor argument.
 
 ---
 
-#### Protobuf serializer
+#### Twilio serializer — `TwilioFrameSerializer`
 
 ```
-Outgoing:  AudioRawFrame  →  ProtobufFrameSerializer.serialize()  →  binary Protobuf
-Incoming:  binary Protobuf →  ProtobufFrameSerializer.deserialize()  →  AudioRawFrame
+Incoming (deserialize):
+  JSON { event: "media", media: { payload: "<base64 mulaw 8kHz>" } }
+      │
+      ▼
+  base64.decode  →  mulaw bytes
+      │
+      ▼
+  audioop.ulaw2lin()  →  PCM 16-bit
+      │
+      ▼
+  InputAudioRawFrame(audio=pcm, sample_rate=8000, num_channels=1)
+
+Outgoing (serialize):
+  AudioRawFrame(audio=pcm)
+      │
+      ▼
+  audioop.lin2ulaw()  →  mulaw bytes
+      │
+      ▼
+  base64.encode  →  JSON { event: "media", streamSid, media: { payload } }
+```
+
+Twilio Media Streams sends and expects 8 kHz mulaw audio as JSON-wrapped base64. The serializer handles all encoding/decoding transparently.
+
+---
+
+#### TwiML webhook
+
+```
+POST /api/phone-bot/twiml?session_id={id}
+      │
+      ▼
+<?xml version="1.0"?>
+<Response>
+  <Connect>
+    <Stream url="wss://your-public-host/api/phone-bot/ws/{session_id}" />
+  </Connect>
+</Response>
+```
+
+Twilio fetches this URL when the callee picks up. The `<Stream>` instruction opens a WebSocket to our `/ws/{session_id}` endpoint and starts streaming audio both ways.
+
+---
+
+#### Twilio REST helper (`backend/api/twilio.py`)
+
+```
+make_call(to, from_number, twiml_url)
+      │
+      ▼
+POST https://api.twilio.com/2010-04-01/Accounts/{SID}/Calls.json
+      { To, From, Url: twiml_url }
+      │
+      ▼
+{ sid: "CA...", status: "queued", ... }
+
+hangup_call(call_sid)
+      │
+      ▼
+POST .../Calls/{call_sid}.json  { Status: "completed" }
 ```
 
 ```python
-serializer=ProtobufFrameSerializer()
+async def make_call(to: str, from_number: str, twiml_url: str) -> dict:
+    async with aiohttp.ClientSession() as http:
+        async with http.post(
+            _calls_url(),
+            data={"To": to, "From": from_number, "Url": twiml_url},
+            auth=aiohttp.BasicAuth(_account_sid(), _auth_token()),
+        ) as resp:
+            body = await resp.json()
+            if resp.status not in (200, 201):
+                raise RuntimeError(body)
+            return body
 ```
-
-Pipecat's built-in Protobuf schema encodes frames as typed binary messages. The Flutter client uses the matching `pipecat_flutter` SDK which bundles the same Protobuf definitions.
-
----
-
-#### STT, LLM, TTS
-
-Identical to Example 03 — same `OpenAISTTService`, `OpenAILLMService` with `CALENDAR_TOOLS`, `CartesiaTTSService`, and `FirebaseTranscriptObserver`.
-
----
-
-#### LAN IP detection
-
-```
-GET /api/websocket-bot/info
-      │
-      ▼
-_lan_ip()
-      ├── reads WS_BOT_HOST env var  (if set)
-      └── else: connects UDP socket to 8.8.8.8:80 → reads local IP
-      │
-      ▼
-{ ws_url: "ws://{ip}:8765", session_id: "..." }
-```
-
-```python
-def _lan_ip() -> str:
-    if host := os.getenv("WS_BOT_HOST"):
-        return host
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.connect(("8.8.8.8", 80))
-        return s.getsockname()[0]
-```
-
-This trick (connect a UDP socket to a public address, read the local IP assigned) works on most systems without actually sending any packets. The Flutter app uses this URL to connect to the same LAN host.
 
 ---
 
@@ -270,9 +329,9 @@ This trick (connect a UDP socket to a public address, read the local IP assigned
 
 ```
 WebSocket event                     Action
-─────────────────────────────────   ────────────────────────────────────────────────
-on_client_connected            →    queue greeting LLMMessagesFrame
-                                    bot speaks first
+─────────────────────────────────   ──────────────────────────────────────────────────
+on_client_connected            →    queue phone greeting LLMMessagesFrame
+                                    bot greets caller warmly
 
 on_client_disconnected         →    session_ref.child("status").set("ended")
                                     task.cancel()
@@ -281,7 +340,7 @@ on_client_disconnected         →    session_ref.child("status").set("ended")
 ```python
 @transport.event_handler("on_client_connected")
 async def on_client_connected(transport, websocket):
-    messages.append({"role": "user", "content": 'Say: "Hi! I\'m connected over WebSocket. What can I help you with?"'})
+    messages.append({"role": "user", "content": "The phone call just connected. Please greet the caller warmly and ask how you can help."})
     await task.queue_frames([LLMMessagesFrame(messages)])
 
 @transport.event_handler("on_client_disconnected")
@@ -290,82 +349,93 @@ async def on_client_disconnected(transport, websocket):
     await task.cancel()
 ```
 
-Unlike the Daily examples, there is no `capture_participant_transcription` call — WebSocket transport handles audio directly from the client stream; no per-participant transcription setup is needed.
-
 ---
 
 ### FastAPI server
 
 ```
-App startup (lifespan)
+POST /api/phone-bot/call?to=+15551234567
       │
-      ├── aiohttp.ClientSession
-      └── start_ws_bot()  →  asyncio.create_task(run_bot(host, WS_PORT, session_id))
-                             bot immediately listens on :8765
-
-GET /api/websocket-bot/info
-      └── return { ws_url, session_id }
-
-POST /api/websocket-bot/reset
-      │
-      ├── cancel existing bot task
       ├── session_id = uuid4().hex
-      └── asyncio.create_task(run_bot(...))  →  return { ws_url, session_id }
+      ├── twiml_url = PUBLIC_BASE_URL + /api/phone-bot/twiml?session_id=...
+      ├── make_call(to, TWILIO_PHONE_NUMBER, twiml_url)  → call_sid
+      ├── _phone_sessions[session_id] = { call_sid, pipeline_task: None }
+      └── return { session_id, call_sid }
+
+GET/POST /api/phone-bot/twiml?session_id=...
+      └── return TwiML XML with <Stream url=wss/.../ws/{session_id}>
+
+WS /api/phone-bot/ws/{session_id}
+      │
+      ├── accept WebSocket
+      ├── read messages until { event: "start" } → stream_sid
+      └── asyncio.create_task(run_phone_bot(ws, session_id, stream_sid, call_sid))
+
+POST /api/phone-bot/stop?session_id=...
+      │
+      ├── pipeline_task.cancel()
+      └── hangup_call(call_sid)
 ```
 
 ```python
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    global _http_session
-    _http_session = aiohttp.ClientSession()
-    _start_ws_bot()   # bot starts immediately — no "Start Bot" HTTP call needed
-    yield
-    await _http_session.close()
+@app.post("/api/phone-bot/call")
+async def call(to: str):
+    session_id = uuid.uuid4().hex
+    twiml_url = f"{_public_http_base()}/api/phone-bot/twiml?session_id={session_id}"
+    result = await make_call(to, from_number, twiml_url)
+    _phone_sessions[session_id] = {"call_sid": result["sid"], "pipeline_task": None}
+    return JSONResponse({"session_id": session_id, "call_sid": result["sid"]})
+
+@app.websocket("/api/phone-bot/ws/{session_id}")
+async def phone_ws(websocket: WebSocket, session_id: str):
+    await websocket.accept()
+    # Read until "start" event to get stream_sid
+    async for raw in websocket.iter_text():
+        msg = json.loads(raw)
+        if msg.get("event") == "start":
+            stream_sid = msg["start"]["streamSid"]
+            break
+    task = asyncio.create_task(run_phone_bot(websocket, session_id, stream_sid, call_sid))
 ```
 
-The key architectural difference from Examples 01–03: the bot is launched once at startup, not per HTTP request. This matches the always-on nature of a WebSocket server.
+The `stream_sid` must be read from Twilio's `"start"` message before the pipeline starts — `TwilioFrameSerializer` needs it to construct outgoing audio events.
 
 ---
 
-### React frontend (web dashboard)
+### React frontend
 
 ```
-WebSocketFlutter.tsx
+PhoneBot.tsx  state machine
       │
-      ├── mount  →  GET /api/websocket-bot/info  →  { ws_url, session_id }
-      │
-      ├── display  →  WebSocket URL + session ID + "Bot is running" indicator
-      │
-      ├── "New Session" button  →  POST /api/websocket-bot/reset
-      │                           →  new { ws_url, session_id }
-      │
-      └── auto-subscribe Firebase sessions/{session_id}/messages
-               →  live transcript panel (same as Example 03)
+      ├── idle     →  phone number input + "Call" button
+      ├── calling  →  "Placing call…" status
+      ├── active   →  green pulse + session/call SID info + "Hang Up" button
+      │               Firebase subscription active → transcript panel
+      └── error    →  error message + retry
 ```
 
 ```ts
 // backendClient.ts
-getWebSocketBotInfo()   // GET /api/websocket-bot/info  → { ws_url, session_id }
-resetWebSocketBot()     // POST /api/websocket-bot/reset → { ws_url, session_id }
+startPhoneCall(to: string)      // POST /api/phone-bot/call?to=...  → { session_id, call_sid }
+stopPhoneCall(session_id)       // POST /api/phone-bot/stop?session_id=...
 ```
 
-The web app doesn't start or stop the bot — it just observes. The transcript panel updates automatically via Firebase. There is no iframe — the Flutter app is the audio client, not the browser.
+The web UI never embeds an iframe — the audio is on the phone. The browser's job is only to initiate the call, display status, and show the Firebase transcript.
 
 ---
 
-### What's different from Example 03
+### What's different from Example 04
 
-| | Example 03 | Example 04 |
+| | Example 04 | Example 05 |
 |---|---|---|
-| Transport | `DailyTransport` (WebRTC) | `WebsocketServerTransport` (TCP WebSocket) |
-| Audio client | Browser Daily iframe | Flutter mobile app |
-| Bot startup | Per HTTP `/start` request | Once at app startup (lifespan) |
-| Serializer | *(none — Daily handles it)* | `ProtobufFrameSerializer` |
-| `add_wav_header` | N/A | `True` — Flutter audio player needs WAV headers |
-| API routes | `/start`, `/stop` | `/info` (GET), `/reset` (POST) |
+| Transport | `WebsocketServerTransport` (bot listens) | `FastAPIWebsocketTransport` (Twilio connects to us) |
+| Audio client | Flutter app via Protobuf | Callee's phone via Twilio mulaw |
+| Serializer | `ProtobufFrameSerializer` | `TwilioFrameSerializer` (mulaw ↔ PCM) |
+| Session start | App startup / `/reset` | `POST /call` → Twilio places outbound call |
+| TwiML webhook | None | `GET/POST /twiml` — returns `<Connect><Stream>` |
+| WebSocket initiator | Flutter app connects to us | Twilio connects to us |
+| New env vars | `WS_BOT_HOST` | `TWILIO_*`, `PUBLIC_BASE_URL`, `PUBLIC_WS_BASE_URL` |
 | No Daily room | No | No `DAILY_API_KEY` needed |
-| Session ID | Server-generated per call | Server-generated at startup / reset |
-| Web UI | Start/Stop + iframe | Status dashboard + "New Session" |
 
 ---
 
@@ -373,10 +443,10 @@ The web app doesn't start or stop the bot — it just observes. The transcript p
 
 | File | Purpose |
 |------|---------|
-| `backend/main.py` | FastAPI server — lifespan (bot startup), `/info` + `/reset` routes, `run_bot` pipeline |
+| `backend/main.py` | FastAPI server — `/call`, `/twiml`, `/ws/{id}`, `/stop` routes + bot pipeline |
+| `backend/api/twilio.py` | `make_call`, `hangup_call` Twilio REST helpers |
 | `backend/api/firebase_observer.py` | `FirebaseTranscriptObserver` + Firebase init helpers |
 | `backend/api/google_calendar.py` | Calendar tool functions and `CALENDAR_TOOLS` schema |
-| `mobile-app/` | Flutter app — fetches WS URL, connects via `pipecat_flutter` SDK, plays TTS audio |
-| `web-app/src/components/WebSocketFlutter.tsx` | Web dashboard — WS URL display, New Session button, Firebase transcript |
-| `web-app/src/api/backendClient.ts` | `getWebSocketBotInfo` / `resetWebSocketBot` HTTP calls |
+| `web-app/src/components/PhoneBot.tsx` | Phone number input, call status, transcript sidebar |
+| `web-app/src/api/backendClient.ts` | `startPhoneCall` / `stopPhoneCall` HTTP calls |
 | `.env.example` | Template for all required env vars |
