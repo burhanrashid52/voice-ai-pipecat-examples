@@ -98,4 +98,21 @@ pipecate-demo-examples/
 
 - **Backend** — merge `app.py`, `router.py`, and `bot.py` into a single `main.py`. The multi-file split is only warranted when all examples run together; for a standalone demo it adds noise.
 - **Web app** — flatten fully. No React Router, no `examples/` subfolder. `App.tsx` renders the one example component directly.
-- **README** — write an example-specific README per branch covering env vars, dependencies, how to run, and a full walkthrough (data flow diagram, pipeline breakdown, key code snippets, diff vs previous example).
+- **README** — write an example-specific README per branch covering env vars, dependencies, how to run, and a full walkthrough following this structure:
+
+### README Walkthrough Structure (standard for all branches)
+
+Every section in the walkthrough follows the same pattern: **ASCII diagram first, code snippet second, prose explanation third.**
+
+Required sections, in order:
+
+1. **The big picture** — end-to-end box diagram: browser → FastAPI → bot pipeline → browser. Show every hop with labelled arrows.
+2. **Session lifecycle** — sequence diagram: browser ↔ FastAPI ↔ external service (Daily, Twilio, etc.). Show the handshake, what tokens/URLs are returned, and when the bot joins.
+3. **The Pipecat pipeline** — frame-by-frame flow diagram showing each stage, the frame type travelling between stages, and any branching (e.g. tool calls). Then the `Pipeline([...])` + `PipelineTask` + `PipelineRunner` code.
+4. **Key components** — one subsection per service (Transport, STT, LLM, TTS, and any extras). Each subsection: mini I/O flow diagram → constructor/config code → explanation of the key parameters.
+5. **Event handlers** — table mapping event name → action taken. Then handler code. Explain *why* each handler exists (not just what it does).
+6. **FastAPI server** — startup/lifespan flow, then route flow, then full code for lifespan + routes. Explain async task pattern and shared state.
+7. **External service helper** (if any, e.g. `daily.py`, `google_calendar.py`) — function flow diagram → code → explanation of auth model and token/credential strategy.
+8. **React frontend** — state machine diagram (idle → loading → active → error) → API call signatures → iframe/UI code. Explain the `?t=token` pattern or equivalent.
+9. **What's different from the previous example** — comparison table: pipeline, context, new functions/services, new env vars. One sentence summarising the additive change.
+10. **Key files** — table: file path → one-line purpose.
