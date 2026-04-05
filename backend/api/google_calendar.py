@@ -5,6 +5,8 @@ from datetime import datetime, timedelta, timezone
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
 
+from pipecat.adapters.schemas.function_schema import FunctionSchema
+from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.services.llm_service import FunctionCallParams
 
 SCOPES = ["https://www.googleapis.com/auth/calendar"]
@@ -78,47 +80,37 @@ async def create_event(params: FunctionCallParams) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tool list — pass directly into OpenAILLMContext(messages, CALENDAR_TOOLS)
+# Tool list — pass directly into LLMContext(messages, CALENDAR_TOOLS)
 # ---------------------------------------------------------------------------
 
-CALENDAR_TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "get_upcoming_events",
-            "description": "Fetch the user's upcoming Google Calendar events.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "max_results": {
-                        "type": "integer",
-                        "description": "Maximum number of events to return (default 5).",
-                    }
-                },
-                "required": [],
+CALENDAR_TOOLS = ToolsSchema(
+    standard_tools=[
+        FunctionSchema(
+            name="get_upcoming_events",
+            description="Fetch the user's upcoming Google Calendar events.",
+            properties={
+                "max_results": {
+                    "type": "integer",
+                    "description": "Maximum number of events to return (default 5).",
+                }
             },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "create_event",
-            "description": "Create a new event on the user's Google Calendar.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "summary": {"type": "string", "description": "Title of the event."},
-                    "start_time": {
-                        "type": "string",
-                        "description": "Start time in ISO 8601 format.",
-                    },
-                    "duration_minutes": {
-                        "type": "integer",
-                        "description": "Duration in minutes (default 60).",
-                    },
+            required=[],
+        ),
+        FunctionSchema(
+            name="create_event",
+            description="Create a new event on the user's Google Calendar.",
+            properties={
+                "summary": {"type": "string", "description": "Title of the event."},
+                "start_time": {
+                    "type": "string",
+                    "description": "Start time in ISO 8601 format.",
                 },
-                "required": ["summary", "start_time"],
+                "duration_minutes": {
+                    "type": "integer",
+                    "description": "Duration in minutes (default 60).",
+                },
             },
-        },
-    },
-]
+            required=["summary", "start_time"],
+        ),
+    ]
+)
