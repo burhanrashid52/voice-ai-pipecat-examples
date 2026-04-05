@@ -1,23 +1,23 @@
-# Example 05 — Twilio Phone Call
+# Example 06 — Recall.ai: Meeting Bot
 
-A Pipecat voice + calendar bot that works over a **regular phone call** — no browser, no app. The backend places an outbound Twilio call; when the callee picks up, Twilio opens a Media Streams WebSocket to the server and Pipecat processes audio in both directions. The live transcript appears on the web dashboard via Firebase.
+A Pipecat bot that joins any **Zoom, Google Meet, or Microsoft Teams** call via [Recall.ai](https://recall.ai). Recall sends the meeting's mixed audio to our FastAPI WebSocket endpoint as JSON events. A custom `RecallFrameSerializer` bridges Recall's audio format into Pipecat's frame system. The live transcript appears in the web dashboard via Firebase.
 
 ## Project Structure
 
 ```
 pipecate-demo-examples/
 ├── backend/
-│   ├── main.py                         # FastAPI app + Twilio routes + bot pipeline
+│   ├── main.py                         # FastAPI app + Recall routes + bot pipeline
 │   ├── requirements.txt
 │   └── api/
-│       ├── twilio.py                   # Twilio REST helpers (make_call, hangup_call)
+│       ├── recall.py                   # Recall.ai REST helpers (send_bot, status, remove)
 │       ├── google_calendar.py          # Google Calendar tool functions + tool list
 │       └── firebase_observer.py        # FirebaseTranscriptObserver
 ├── web-app/
 │   └── src/
 │       ├── App.tsx
 │       ├── api/backendClient.ts
-│       └── components/PhoneBot.tsx     # Phone number input + call status + transcript
+│       └── components/RecallMeeting.tsx  # Meeting URL input + status + transcript
 └── .env.example
 ```
 
@@ -36,11 +36,9 @@ cp .env.example .env
 | `OPENAI_API_KEY` | [OpenAI Platform](https://platform.openai.com/api-keys) |
 | `CARTESIA_API_KEY` | [Cartesia Dashboard](https://play.cartesia.ai) → API Keys |
 | `CARTESIA_VOICE_ID` | Cartesia Dashboard → Voices → pick a voice → copy ID |
-| `TWILIO_ACCOUNT_SID` | [Twilio Console](https://console.twilio.com) → Account Info |
-| `TWILIO_AUTH_TOKEN` | Twilio Console → Account Info |
-| `TWILIO_PHONE_NUMBER` | Twilio Console → Phone Numbers → your number (E.164) |
-| `PUBLIC_BASE_URL` | Publicly reachable HTTPS URL for your server (e.g. ngrok) |
-| `PUBLIC_WS_BASE_URL` | Publicly reachable WSS URL for your server |
+| `RECALLAI_API_KEY` | [Recall Dashboard](https://app.recall.ai) → Settings → API Keys |
+| `RECALLAI_REGION` | `us-west-2` (default) or your Recall region |
+| `PUBLIC_WS_BASE_URL` | Publicly reachable WSS URL for your server (Recall needs to reach it) |
 | `GOOGLE_CALENDAR_CREDENTIALS` | Google Cloud Console → Service Account JSON (single-line) |
 | `GOOGLE_CALENDAR_ID` | `primary` or your shared calendar ID |
 | `FIREBASE_SERVICE_ACCOUNT` | Firebase Console → Service Account JSON (single-line) |
@@ -48,12 +46,11 @@ cp .env.example .env
 
 #### Public URL requirement
 
-Twilio must be able to reach your server over the internet to deliver TwiML webhooks and open the Media Streams WebSocket. Use [ngrok](https://ngrok.com) or a similar tunnel during development:
+Recall.ai needs to reach your WebSocket endpoint to stream audio. Use [ngrok](https://ngrok.com) or similar during development:
 
 ```bash
 ngrok http 7860
-# Copy the https URL → PUBLIC_BASE_URL
-# Copy the wss URL  → PUBLIC_WS_BASE_URL
+# Copy the wss URL → PUBLIC_WS_BASE_URL (e.g. wss://abc123.ngrok.io)
 ```
 
 ### 2. Backend
@@ -74,18 +71,19 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, enter a phone number (E.164 format, e.g. `+15551234567`), and click **Call**.
+Open http://localhost:5173, paste a meeting URL, and click **Send Bot to Meeting**.
 
 ---
 
 ## How it works
 
-1. Enter a phone number and click **Call** — backend calls Twilio REST API to place an outbound call
-2. Your phone rings — pick up to connect
-3. Twilio fetches TwiML from `/api/phone-bot/twiml` and opens a Media Streams WebSocket to `/api/phone-bot/ws/{session_id}`
-4. Pipecat bot runs the pipeline: mulaw audio in → STT → LLM (+calendar tools) → TTS → mulaw audio out
-5. Live transcript appears in the web dashboard via Firebase
-6. Click **Hang Up** to end the call
+1. Paste a Zoom/Meet/Teams URL and click **Send Bot to Meeting**
+2. Backend calls Recall REST API to deploy a bot to that meeting
+3. The web dashboard polls Recall every 3 seconds until the bot shows `in_call`
+4. Once in the call, Recall opens a WebSocket to `/api/meeting-bot/ws/{session_id}` and starts streaming the meeting's mixed audio
+5. Pipecat processes audio through the pipeline: STT → LLM (+calendar tools) → TTS
+6. Live transcript appears in the sidebar via Firebase
+7. Click **Remove Bot from Meeting** to end the session
 
 ---
 
@@ -96,43 +94,41 @@ Open http://localhost:5173, enter a phone number (E.164 format, e.g. `+155512345
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │  Browser (React)                                                    │
-│  PhoneBot.tsx  ──POST /api/phone-bot/call?to=+15551234567──►        │
+│  RecallMeeting.tsx  ──POST /api/meeting-bot/start──►                │
+│  polls GET /api/meeting-bot/status/{id}                             │
+│  subscribes Firebase → transcript panel                             │
 └─────────────────────────────────────────────────────────────────────┘
                                 │
                                 ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │  FastAPI  (main.py)                                                 │
-│  1. make_call(to, from, twiml_url)  → Twilio REST API              │
-│  2. returns { session_id, call_sid }  ──────────────────────────► │
+│  1. send_bot_to_meeting(meeting_url, ws_url)  → Recall REST API    │
+│  2. recall_bot_id, session_id  ──────────────────────────────────► │
 └─────────────────────────────────────────────────────────────────────┘
                                 │
-                                ▼  Twilio places outbound call
+                                ▼  Recall deploys bot to meeting
 ┌─────────────────────────────────────────────────────────────────────┐
-│  Callee phone rings — picks up                                      │
+│  Zoom / Google Meet / Teams                                         │
+│  "PipecatBot" joins the call                                        │
+│  Recall starts streaming mixed audio                                │
 └─────────────────────────────────────────────────────────────────────┘
-                                │
-                                ▼  Twilio fetches TwiML
+                                │  WS: audio_mixed_raw.data events
+                                ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│  FastAPI  GET/POST /api/phone-bot/twiml?session_id=...              │
-│  Returns: <Connect><Stream url="wss://.../ws/{session_id}"/></Connect>│
-└─────────────────────────────────────────────────────────────────────┘
-                                │
-                                ▼  Twilio opens Media Streams WebSocket
-┌─────────────────────────────────────────────────────────────────────┐
-│  FastAPI  WS /api/phone-bot/ws/{session_id}                         │
-│  1. wait for "start" event → extract stream_sid                     │
-│  2. asyncio.create_task(run_phone_bot(websocket, session_id, ...))  │
+│  FastAPI  WS /api/meeting-bot/ws/{session_id}                       │
+│  Recall connects here                                               │
 │                                                                     │
-│  Bot pipeline:                                                      │
 │  FastAPIWebsocketTransport.input()                                  │
-│       │  mulaw JSON  →  TwilioFrameSerializer.deserialize()         │
-│       │  InputAudioRawFrame (PCM)                                   │
+│       │  JSON: { event: "audio_mixed_raw.data",                     │
+│       │          data: { data: { buffer: "<base64 PCM>" } } }       │
+│       ▼  RecallFrameSerializer.deserialize()                        │
+│       │  InputAudioRawFrame  (16 kHz mono PCM)                      │
 │       ▼                                                             │
-│  SileroVAD → STT → LLM (+tools) → TTS                              │
-│       │  AudioRawFrame (PCM)                                        │
-│       ▼  TwilioFrameSerializer.serialize()                          │
+│  STT → LLM (+tools) → TTS                                          │
+│       │  AudioRawFrame                                              │
+│       ▼  RecallFrameSerializer.serialize()  →  JSON (audio_output)  │
 │  FastAPIWebsocketTransport.output()                                 │
-│       │  mulaw JSON → Twilio → callee speaker                       │
+│       │  (dropped if no client is listening — focus is on STT/LLM) │
 │                                                                     │
 │  FirebaseTranscriptObserver → Firebase → web dashboard              │
 └─────────────────────────────────────────────────────────────────────┘
@@ -143,28 +139,29 @@ Open http://localhost:5173, enter a phone number (E.164 format, e.g. `+155512345
 ### Session lifecycle
 
 ```
-Browser             FastAPI             Twilio                  Callee phone
-   │                   │                  │                          │
-   │── POST /call ─────►                  │                          │
-   │   to=+15551234567  │                  │                          │
-   │                   │── REST: create call ──────────────────────► │
-   │                   │   url=twiml_url   │                         │ (phone rings)
-   │◄── { session_id,  │                  │                          │
-   │      call_sid } ──│                  │                          │
-   │                   │                  │                          │ (picks up)
-   │  subscribe Firebase                  │◄── GET /twiml ───────────│
-   │                   │── TwiML ─────────►                          │
-   │                   │  <Stream url=wss/ws/{id}>                   │
-   │                   │                  │── WS connect ────────────►
-   │                   │  read "start" event → stream_sid            │
-   │                   │  run_phone_bot(ws, session_id, stream_sid, call_sid)
-   │                   │                  │                          │
-   │  [conversation — mulaw frames via WebSocket ↔ Twilio ↔ phone]  │
-   │                   │                  │                          │
-   │── POST /stop ─────►                  │                          │
-   │   session_id=...  │  task.cancel()   │                          │
-   │                   │── hangup_call() ─►                          │
-   │◄── { stopped } ───│                  │                          │
+Browser                 FastAPI                 Recall API              Meeting
+   │                       │                        │                       │
+   │── POST /start ────────►                        │                       │
+   │   meeting_url=...      │                        │                       │
+   │                       │── POST /api/v1/bot/ ───►                       │
+   │                       │   meeting_url + ws_url  │                      │
+   │                       │◄── { id: recall_bot_id }│                      │
+   │◄── { recall_bot_id,   │                        │                       │
+   │      session_id } ────│                        │                       │
+   │                       │                        │── bot joins ──────────►
+   │  poll every 3s ───────►                        │                       │
+   │  GET /status/{id}     │── GET /api/v1/bot/{id} ►                       │
+   │◄── { status, in_call }│◄── status_changes ─────│                       │
+   │  (repeat until in_call=true)                   │                       │
+   │  subscribe Firebase                            │                       │
+   │                       │                        │── WS connect ─────────►
+   │                       │  FastAPIWebsocket.accept()                     │
+   │                       │  run_recall_bot(ws, session_id)                │
+   │  [transcript flows via Firebase ←── observer ─── pipeline]            │
+   │                       │                        │                       │
+   │── POST /stop ─────────►                        │                       │
+   │   recall_bot_id=...   │── POST /bot/{id}/leave_call/ ──────────────────►
+   │◄── { stopped } ───────│                        │                       │
 ```
 
 ---
@@ -172,14 +169,15 @@ Browser             FastAPI             Twilio                  Callee phone
 ### The Pipecat pipeline
 
 ```
-FastAPIWebsocketTransport.input()   ← Twilio Media Streams WebSocket
+FastAPIWebsocketTransport.input()   ← Recall.ai WebSocket
       │
-      │  JSON: { event: "media", media: { payload: "<base64 mulaw>" } }
+      │  JSON: { event: "audio_mixed_raw.data",
+      │          data.data.buffer: "<base64 16kHz PCM>" }
       │
-      ▼  TwilioFrameSerializer.deserialize()
-      │  InputAudioRawFrame  (mulaw → PCM, 8 kHz)
+      ▼  RecallFrameSerializer.deserialize()
+      │  InputAudioRawFrame  (16 kHz mono PCM)
       ▼
-[SileroVAD]  (stop_secs=0.8)
+[SileroVAD via LLMContextAggregatorPair]
       │
       ▼
 OpenAISTTService  (Whisper)         → TranscriptionFrame
@@ -193,135 +191,116 @@ OpenAILLMService  (GPT-4o + CALENDAR_TOOLS)
       ├──[tool call]──────────► Calendar API → result_callback
       └──[text chunks]────────► CartesiaTTSService
                                       │
-                                      │  AudioRawFrame (PCM)
+                                      │  AudioRawFrame
                                       ▼
-                    TwilioFrameSerializer.serialize()
-                                      │  JSON: mulaw payload
+                    RecallFrameSerializer.serialize()
+                                      │  JSON: audio_output.data (base64)
                                       ▼
                     FastAPIWebsocketTransport.output()
-                                      │  → Twilio → callee speaker
+                                      │  (dropped if no listener — that's fine)
 ```
 
 ```python
-serializer = TwilioFrameSerializer(
-    stream_sid=stream_sid,
-    call_sid=call_sid,
-    account_sid=os.environ["TWILIO_ACCOUNT_SID"],
-    auth_token=os.environ["TWILIO_AUTH_TOKEN"],
-)
-
 transport = FastAPIWebsocketTransport(
     websocket=websocket,
     params=FastAPIWebsocketParams(
         audio_in_enabled=True,
         audio_out_enabled=True,
-        add_wav_header=False,   # Twilio wants raw mulaw, not WAV
-        vad_enabled=True,
-        vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.8)),
-        serializer=serializer,
+        add_wav_header=False,
+        serializer=RecallFrameSerializer(),
     ),
 )
 ```
 
-`TwilioFrameSerializer` handles the mulaw ↔ PCM conversion and knows how to hang up the call via the Twilio REST API (using `call_sid`) when the pipeline ends.
+Note: **no VAD on the transport** — for the Recall example, VAD is handled via `LLMContextAggregatorPair` with `LLMUserAggregatorParams(vad_analyzer=...)` instead of being embedded in the transport params. This is an alternative configuration pattern for pipelines where the transport does not natively support VAD.
 
 ---
 
 ### Key components
 
-#### Transport — `FastAPIWebsocketTransport`
-
-```
-Twilio Media Streams WebSocket
-      │  JSON events: "connected", "start", "media", "stop"
-      ▼
-FastAPIWebsocketTransport  (wraps a FastAPI WebSocket object)
-      ├── input()   → deserializes media events → InputAudioRawFrame
-      └── output()  ← serializes AudioRawFrame → mulaw JSON → Twilio
-```
-
-Unlike `WebsocketServerTransport` (Example 04) which *listens* for connections, `FastAPIWebsocketTransport` *accepts* a connection that FastAPI has already upgraded — the WebSocket is passed in as a constructor argument.
-
----
-
-#### Twilio serializer — `TwilioFrameSerializer`
+#### Custom serializer — `RecallFrameSerializer`
 
 ```
 Incoming (deserialize):
-  JSON { event: "media", media: { payload: "<base64 mulaw 8kHz>" } }
+  JSON { event: "audio_mixed_raw.data",
+         data: { data: { buffer: "<base64>" } } }
       │
       ▼
-  base64.decode  →  mulaw bytes
+  base64.b64decode(buffer)  →  raw PCM bytes (16 kHz mono)
       │
       ▼
-  audioop.ulaw2lin()  →  PCM 16-bit
-      │
-      ▼
-  InputAudioRawFrame(audio=pcm, sample_rate=8000, num_channels=1)
+  InputAudioRawFrame(audio=pcm, sample_rate=16000, num_channels=1)
 
 Outgoing (serialize):
-  AudioRawFrame(audio=pcm)
+  InputAudioRawFrame
       │
       ▼
-  audioop.lin2ulaw()  →  mulaw bytes
+  base64.b64encode(frame.audio)
       │
       ▼
-  base64.encode  →  JSON { event: "media", streamSid, media: { payload } }
-```
-
-Twilio Media Streams sends and expects 8 kHz mulaw audio as JSON-wrapped base64. The serializer handles all encoding/decoding transparently.
-
----
-
-#### TwiML webhook
-
-```
-POST /api/phone-bot/twiml?session_id={id}
-      │
-      ▼
-<?xml version="1.0"?>
-<Response>
-  <Connect>
-    <Stream url="wss://your-public-host/api/phone-bot/ws/{session_id}" />
-  </Connect>
-</Response>
-```
-
-Twilio fetches this URL when the callee picks up. The `<Stream>` instruction opens a WebSocket to our `/ws/{session_id}` endpoint and starts streaming audio both ways.
-
----
-
-#### Twilio REST helper (`backend/api/twilio.py`)
-
-```
-make_call(to, from_number, twiml_url)
-      │
-      ▼
-POST https://api.twilio.com/2010-04-01/Accounts/{SID}/Calls.json
-      { To, From, Url: twiml_url }
-      │
-      ▼
-{ sid: "CA...", status: "queued", ... }
-
-hangup_call(call_sid)
-      │
-      ▼
-POST .../Calls/{call_sid}.json  { Status: "completed" }
+  JSON { event: "audio_output.data",
+         data: { buffer, sample_rate, num_channels } }
+  (returned; dropped by transport if no WebSocket client is listening)
 ```
 
 ```python
-async def make_call(to: str, from_number: str, twiml_url: str) -> dict:
-    async with aiohttp.ClientSession() as http:
-        async with http.post(
-            _calls_url(),
-            data={"To": to, "From": from_number, "Url": twiml_url},
-            auth=aiohttp.BasicAuth(_account_sid(), _auth_token()),
-        ) as resp:
-            body = await resp.json()
-            if resp.status not in (200, 201):
-                raise RuntimeError(body)
-            return body
+class RecallFrameSerializer(FrameSerializer):
+    SAMPLE_RATE = 16000
+    CHANNELS = 1
+
+    async def deserialize(self, data: str | bytes) -> Frame | None:
+        msg = json.loads(data)
+        if msg.get("event") != "audio_mixed_raw.data":
+            return None
+        pcm_bytes = base64.b64decode(msg["data"]["data"]["buffer"])
+        return InputAudioRawFrame(audio=pcm_bytes, sample_rate=self.SAMPLE_RATE, num_channels=self.CHANNELS)
+
+    async def serialize(self, frame) -> str | bytes | None:
+        if not isinstance(frame, InputAudioRawFrame):
+            return None
+        b64 = base64.b64encode(frame.audio).decode("ascii")
+        return json.dumps({"event": "audio_output.data", "data": {"buffer": b64, ...}})
 ```
+
+This is the core showcase of Example 06: a custom serializer is all you need to bridge any third-party audio source into the Pipecat pipeline. The pipeline stages (STT, LLM, TTS, observer) don't change at all.
+
+---
+
+#### Recall REST helper (`backend/api/recall.py`)
+
+```
+send_bot_to_meeting(http_session, meeting_url, ws_url, bot_name)
+      │
+      ▼
+POST https://{region}.recall.ai/api/v1/bot/
+      {
+        meeting_url,
+        bot_name,
+        recording_config: {
+          audio_mixed_raw: {},
+          realtime_endpoints: [{ type: "websocket", url: ws_url, events: ["audio_mixed_raw.data"] }]
+        }
+      }
+      │
+      ▼
+{ id: recall_bot_id, ... }
+
+get_bot_status(http_session, recall_bot_id)
+      │
+      ▼
+GET .../api/v1/bot/{id}/  →  { status_changes: [...] }
+      │
+      ▼
+current_status = status_changes[-1].code
+in_call = current_status in ("in_call_not_recording", "in_call_recording", "recording")
+
+remove_bot(http_session, recall_bot_id)
+      │
+      ▼
+POST .../api/v1/bot/{id}/leave_call/
+```
+
+The `realtime_endpoints` configuration is what tells Recall to open a WebSocket to our server and stream `audio_mixed_raw.data` events. Without this config, Recall would only record — it wouldn't stream audio to us in real time.
 
 ---
 
@@ -330,112 +309,79 @@ async def make_call(to: str, from_number: str, twiml_url: str) -> dict:
 ```
 WebSocket event                     Action
 ─────────────────────────────────   ──────────────────────────────────────────────────
-on_client_connected            →    queue phone greeting LLMMessagesFrame
-                                    bot greets caller warmly
-
 on_client_disconnected         →    session_ref.child("status").set("ended")
                                     task.cancel()
 ```
 
-```python
-@transport.event_handler("on_client_connected")
-async def on_client_connected(transport, websocket):
-    messages.append({"role": "user", "content": "The phone call just connected. Please greet the caller warmly and ask how you can help."})
-    await task.queue_frames([LLMMessagesFrame(messages)])
-
-@transport.event_handler("on_client_disconnected")
-async def on_client_disconnected(transport, websocket):
-    session_ref.child("status").set("ended")
-    await task.cancel()
-```
+There is no `on_client_connected` handler — Recall starts streaming audio immediately when the WebSocket connects, so no greeting prompt is needed. The LLM waits for speech input from the meeting before responding.
 
 ---
 
 ### FastAPI server
 
 ```
-POST /api/phone-bot/call?to=+15551234567
+POST /api/meeting-bot/start?meeting_url=...&recall_bot_name=...
       │
       ├── session_id = uuid4().hex
-      ├── twiml_url = PUBLIC_BASE_URL + /api/phone-bot/twiml?session_id=...
-      ├── make_call(to, TWILIO_PHONE_NUMBER, twiml_url)  → call_sid
-      ├── _phone_sessions[session_id] = { call_sid, pipeline_task: None }
-      └── return { session_id, call_sid }
+      ├── ws_url = PUBLIC_WS_BASE_URL + /api/meeting-bot/ws/{session_id}
+      ├── send_bot_to_meeting(meeting_url, ws_url)  → recall_bot_id
+      ├── _recall_sessions[recall_bot_id] = { session_id, stop_event, pipeline_task }
+      └── return { recall_bot_id, session_id }
 
-GET/POST /api/phone-bot/twiml?session_id=...
-      └── return TwiML XML with <Stream url=wss/.../ws/{session_id}>
+GET /api/meeting-bot/status/{recall_bot_id}
+      │
+      ├── get_bot_status(recall_bot_id)
+      └── return { status, session_id, in_call }
 
-WS /api/phone-bot/ws/{session_id}
+POST /api/meeting-bot/stop?recall_bot_id=...
+      │
+      ├── session["stop_event"].set()
+      └── remove_bot(recall_bot_id)
+
+WS /api/meeting-bot/ws/{session_id}
       │
       ├── accept WebSocket
-      ├── read messages until { event: "start" } → stream_sid
-      └── asyncio.create_task(run_phone_bot(ws, session_id, stream_sid, call_sid))
-
-POST /api/phone-bot/stop?session_id=...
-      │
-      ├── pipeline_task.cancel()
-      └── hangup_call(call_sid)
+      └── run_recall_bot(websocket, session_id)
 ```
-
-```python
-@app.post("/api/phone-bot/call")
-async def call(to: str):
-    session_id = uuid.uuid4().hex
-    twiml_url = f"{_public_http_base()}/api/phone-bot/twiml?session_id={session_id}"
-    result = await make_call(to, from_number, twiml_url)
-    _phone_sessions[session_id] = {"call_sid": result["sid"], "pipeline_task": None}
-    return JSONResponse({"session_id": session_id, "call_sid": result["sid"]})
-
-@app.websocket("/api/phone-bot/ws/{session_id}")
-async def phone_ws(websocket: WebSocket, session_id: str):
-    await websocket.accept()
-    # Read until "start" event to get stream_sid
-    async for raw in websocket.iter_text():
-        msg = json.loads(raw)
-        if msg.get("event") == "start":
-            stream_sid = msg["start"]["streamSid"]
-            break
-    task = asyncio.create_task(run_phone_bot(websocket, session_id, stream_sid, call_sid))
-```
-
-The `stream_sid` must be read from Twilio's `"start"` message before the pipeline starts — `TwilioFrameSerializer` needs it to construct outgoing audio events.
 
 ---
 
 ### React frontend
 
 ```
-PhoneBot.tsx  state machine
+RecallMeeting.tsx  state machine
       │
-      ├── idle     →  phone number input + "Call" button
-      ├── calling  →  "Placing call…" status
-      ├── active   →  green pulse + session/call SID info + "Hang Up" button
+      ├── idle      →  meeting URL input + "Send Bot to Meeting"
+      ├── starting  →  "Creating Recall.ai bot…"
+      ├── joining   →  yellow pulse + bot status + poll every 3s + "Cancel"
+      ├── active    →  green pulse + Recall/session IDs + "Remove Bot" button
       │               Firebase subscription active → transcript panel
-      └── error    →  error message + retry
+      └── error     →  error message + "Try Again"
 ```
 
 ```ts
 // backendClient.ts
-startPhoneCall(to: string)      // POST /api/phone-bot/call?to=...  → { session_id, call_sid }
-stopPhoneCall(session_id)       // POST /api/phone-bot/stop?session_id=...
+startMeetingBot(meetingUrl, botName?)   // POST /api/meeting-bot/start
+getMeetingBotStatus(recallBotId)        // GET  /api/meeting-bot/status/{id}
+stopMeetingBot(recallBotId)             // POST /api/meeting-bot/stop
 ```
 
-The web UI never embeds an iframe — the audio is on the phone. The browser's job is only to initiate the call, display status, and show the Firebase transcript.
+The browser polls `getMeetingBotStatus` every 3 seconds until `in_call=true`, then subscribes to Firebase and shows the transcript. The polling loop is cleared as soon as the bot is confirmed in the meeting.
 
 ---
 
-### What's different from Example 04
+### What's different from Example 05
 
-| | Example 04 | Example 05 |
+| | Example 05 | Example 06 |
 |---|---|---|
-| Transport | `WebsocketServerTransport` (bot listens) | `FastAPIWebsocketTransport` (Twilio connects to us) |
-| Audio client | Flutter app via Protobuf | Callee's phone via Twilio mulaw |
-| Serializer | `ProtobufFrameSerializer` | `TwilioFrameSerializer` (mulaw ↔ PCM) |
-| Session start | App startup / `/reset` | `POST /call` → Twilio places outbound call |
-| TwiML webhook | None | `GET/POST /twiml` — returns `<Connect><Stream>` |
-| WebSocket initiator | Flutter app connects to us | Twilio connects to us |
-| New env vars | `WS_BOT_HOST` | `TWILIO_*`, `PUBLIC_BASE_URL`, `PUBLIC_WS_BASE_URL` |
-| No Daily room | No | No `DAILY_API_KEY` needed |
+| Transport | `FastAPIWebsocketTransport` + Twilio | `FastAPIWebsocketTransport` + Recall |
+| Serializer | `TwilioFrameSerializer` (mulaw) | `RecallFrameSerializer` (base64 PCM) |
+| Who connects to our WS | Twilio | Recall.ai |
+| Session start | `POST /call` → Twilio places phone call | `POST /start` → Recall joins meeting |
+| Audio source | Callee's phone (8 kHz mulaw) | Meeting mixed audio (16 kHz PCM) |
+| New env vars | `TWILIO_*`, `PUBLIC_BASE_URL` | `RECALLAI_API_KEY`, `RECALLAI_REGION` |
+| Status polling | None (Twilio webhook-driven) | Browser polls `/status` every 3s |
+| Web UI | Phone number input + hang up | Meeting URL input + joining status |
 
 ---
 
@@ -443,10 +389,10 @@ The web UI never embeds an iframe — the audio is on the phone. The browser's j
 
 | File | Purpose |
 |------|---------|
-| `backend/main.py` | FastAPI server — `/call`, `/twiml`, `/ws/{id}`, `/stop` routes + bot pipeline |
-| `backend/api/twilio.py` | `make_call`, `hangup_call` Twilio REST helpers |
+| `backend/main.py` | FastAPI server — `/start`, `/status`, `/stop`, `/ws` routes + bot pipeline |
+| `backend/api/recall.py` | `send_bot_to_meeting`, `get_bot_status`, `remove_bot` Recall REST helpers |
 | `backend/api/firebase_observer.py` | `FirebaseTranscriptObserver` + Firebase init helpers |
 | `backend/api/google_calendar.py` | Calendar tool functions and `CALENDAR_TOOLS` schema |
-| `web-app/src/components/PhoneBot.tsx` | Phone number input, call status, transcript sidebar |
-| `web-app/src/api/backendClient.ts` | `startPhoneCall` / `stopPhoneCall` HTTP calls |
+| `web-app/src/components/RecallMeeting.tsx` | Meeting URL input, joining status, polling, transcript sidebar |
+| `web-app/src/api/backendClient.ts` | `startMeetingBot` / `getMeetingBotStatus` / `stopMeetingBot` HTTP calls |
 | `.env.example` | Template for all required env vars |
