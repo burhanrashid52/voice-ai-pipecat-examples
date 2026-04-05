@@ -1,7 +1,6 @@
 import asyncio
 import os
 import sys
-from datetime import datetime, timezone
 
 import aiohttp
 from contextlib import asynccontextmanager
@@ -13,18 +12,22 @@ from loguru import logger
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
-from pipecat.frames.frames import LLMMessagesFrame
+from pipecat.frames.frames import LLMRunFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
-from pipecat.processors.aggregators.openai_llm_context import OpenAILLMContext
-from pipecat.services.cartesia.tts import CartesiaTTSService
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+from pipecat.services.cartesia.tts import CartesiaTTSService, CartesiaTTSSettings
 from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.services.openai.base_llm import OpenAILLMSettings
 from pipecat.services.openai.stt import OpenAISTTService
-from pipecat.transports.daily.transport import DailyParams, DailyTransport
-from pipecat.transports.daily.utils import DailyRESTHelper
+from pipecat.transports.tavus.transport import TavusParams, TavusTransport
 
-from backend.api.daily import create_room_with_tokens, delete_room
+from backend.api.tavus import create_conversation, end_conversation
 from backend.api.google_calendar import get_upcoming_events, create_event, CALENDAR_TOOLS
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../.env"))
@@ -32,54 +35,49 @@ load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../.env"))
 logger.remove(0)
 logger.add(sys.stderr, level="DEBUG")
 
+_bot_procs: dict[str, asyncio.Task] = {}
+_http_session: aiohttp.ClientSession | None = None
 
-# ---------------------------------------------------------------------------
-# Bot
-# ---------------------------------------------------------------------------
 
-async def run_bot(room_url: str, token: str):
-    transport = DailyTransport(
-        room_url,
-        token,
-        "CalendarBot",
-        DailyParams(
-            audio_in_enabled=True,
-            audio_out_enabled=True,
-            vad_enabled=True,
-            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.8)),
-        ),
-    )
-
-    stt = OpenAISTTService(api_key=os.environ["OPENAI_API_KEY"])
-    llm = OpenAILLMService(api_key=os.environ["OPENAI_API_KEY"], model="gpt-4o")
-    tts = CartesiaTTSService(
-        api_key=os.environ["CARTESIA_API_KEY"],
-        voice_id=os.environ.get("CARTESIA_VOICE_ID", "79a125e8-cd45-4c13-8a67-188112f4dd22"),
-    )
-
-    llm.register_function("get_upcoming_events", get_upcoming_events)
-    llm.register_function("create_event", create_event)
-
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are a helpful voice assistant with access to the user's Google Calendar. "
-                "You can fetch upcoming events and create new events using the tools provided. "
-                "Keep replies concise — one or two sentences. "
-                "When reporting events, read them naturally (e.g. 'You have a team standup at 10am'). "
-                "When asked to create an event, confirm what you created. "
-                "You are in a live voice conversation, so avoid lists or markdown. "
-                f"Today's date and time (UTC): {datetime.now(timezone.utc).strftime('%A, %B %d, %Y at %H:%M UTC')}."
+async def run_bot(conversation_url: str):
+    async with aiohttp.ClientSession() as session:
+        transport = TavusTransport(
+            bot_name="PipecatBot",
+            api_key=os.environ["TAVUS_API_KEY"],
+            replica_id=os.environ["TAVUS_REPLICA_ID"],
+            persona_id=os.environ.get("TAVUS_PERSONA_ID", "pipecat-stream"),
+            session=session,
+            params=TavusParams(
+                audio_in_enabled=True,
+                audio_out_enabled=True,
+                microphone_out_enabled=False,
             ),
-        }
-    ]
+        )
 
-    context = OpenAILLMContext(messages, CALENDAR_TOOLS)
-    context_aggregator = llm.create_context_aggregator(context)
+        stt = OpenAISTTService(api_key=os.environ["OPENAI_API_KEY"])
+        llm = OpenAILLMService(
+            api_key=os.environ["OPENAI_API_KEY"],
+            settings=OpenAILLMSettings(model="gpt-4o"),
+        )
+        tts = CartesiaTTSService(
+            api_key=os.environ["CARTESIA_API_KEY"],
+            settings=CartesiaTTSSettings(
+                voice=os.environ.get("CARTESIA_VOICE_ID", "79a125e8-cd45-4c13-8a67-188112f4dd22"),
+            ),
+        )
 
-    pipeline = Pipeline(
-        [
+        llm.register_function("get_upcoming_events", get_upcoming_events)
+        llm.register_function("create_event", create_event)
+
+        context = LLMContext(tools=CALENDAR_TOOLS)
+        context_aggregator = LLMContextAggregatorPair(
+            context,
+            user_params=LLMUserAggregatorParams(
+                vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.8)),
+            ),
+        )
+
+        pipeline = Pipeline([
             transport.input(),
             stt,
             context_aggregator.user(),
@@ -87,57 +85,38 @@ async def run_bot(room_url: str, token: str):
             tts,
             transport.output(),
             context_aggregator.assistant(),
-        ]
-    )
+        ])
 
-    task = PipelineTask(pipeline, params=PipelineParams(allow_interruptions=True))
+        task = PipelineTask(pipeline, params=PipelineParams(allow_interruptions=True))
 
-    @transport.event_handler("on_first_participant_joined")
-    async def on_first_participant_joined(transport, participant):
-        await transport.capture_participant_transcription(participant["id"])
-        messages.append({
-            "role": "user",
-            "content": "Please greet the user and let them know you can help with their calendar.",
-        })
-        await task.queue_frames([LLMMessagesFrame(messages)])
+        @transport.event_handler("on_client_connected")
+        async def on_client_connected(transport, participant):
+            logger.info("Client connected — starting conversation")
+            context.add_message({"role": "system", "content": (
+                "You are a friendly AI avatar powered by Tavus. "
+                "You have access to the user's Google Calendar — you can fetch upcoming events and create new events. "
+                "Keep replies concise — one or two sentences. "
+                "You are in a live voice conversation, so avoid lists or markdown."
+            )})
+            context.add_message({"role": "user", "content": "Please greet the user warmly and introduce yourself as an AI avatar."})
+            await task.queue_frames([LLMRunFrame()])
 
-    @transport.event_handler("on_participant_left")
-    async def on_participant_left(transport, participant, reason):
-        await task.cancel()
+        @transport.event_handler("on_client_disconnected")
+        async def on_client_disconnected(transport, participant):
+            logger.info("Client disconnected — stopping")
+            await task.cancel()
 
-    runner = PipelineRunner()
-    await runner.run(task)
+        runner = PipelineRunner()
+        await runner.run(task)
 
-
-# ---------------------------------------------------------------------------
-# Shared state
-# ---------------------------------------------------------------------------
-
-_bot_procs: dict[str, asyncio.Task] = {}
-_daily_helper: DailyRESTHelper | None = None
-_http_session: aiohttp.ClientSession | None = None
-
-
-# ---------------------------------------------------------------------------
-# Lifespan
-# ---------------------------------------------------------------------------
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _daily_helper, _http_session
+    global _http_session
     _http_session = aiohttp.ClientSession()
-    _daily_helper = DailyRESTHelper(
-        daily_api_key=os.environ["DAILY_API_KEY"],
-        daily_api_url=os.getenv("DAILY_API_URL", "https://api.daily.co/v1"),
-        aiohttp_session=_http_session,
-    )
     yield
     await _http_session.close()
 
-
-# ---------------------------------------------------------------------------
-# App
-# ---------------------------------------------------------------------------
 
 app = FastAPI(lifespan=lifespan)
 
@@ -150,21 +129,17 @@ app.add_middleware(
 )
 
 
-# ---------------------------------------------------------------------------
-# Routes
-# ---------------------------------------------------------------------------
-
-@app.post("/api/calendar-bot/start")
+@app.post("/api/avatar-iframe/start")
 async def start():
-    room_url, bot_token, user_token = await create_room_with_tokens(_daily_helper)
-    _bot_procs[room_url] = asyncio.create_task(run_bot(room_url, bot_token))
-    return JSONResponse({"room_url": room_url, "token": user_token})
+    conversation_id, conversation_url = await create_conversation()
+    _bot_procs[conversation_id] = asyncio.create_task(run_bot(conversation_url))
+    return JSONResponse({"conversation_id": conversation_id, "conversation_url": conversation_url})
 
 
-@app.post("/api/calendar-bot/stop")
-async def stop(room_url: str):
-    task = _bot_procs.pop(room_url, None)
+@app.post("/api/avatar-iframe/stop")
+async def stop(conversation_id: str):
+    task = _bot_procs.pop(conversation_id, None)
     if task:
         task.cancel()
-    await delete_room(_daily_helper, room_url)
+    await end_conversation(conversation_id)
     return JSONResponse({"stopped": True})
