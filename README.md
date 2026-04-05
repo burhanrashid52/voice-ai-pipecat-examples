@@ -15,11 +15,10 @@ pipecate-demo-examples/
 │       └── firebase_observer.py        # FirebaseTranscriptObserver + init helpers
 ├── web-app/
 │   └── src/
-│       ├── App.tsx
+│       ├── App.tsx                     # Composes sidebar + main (no router)
 │       ├── api/backendClient.ts
 │       └── components/
-│           ├── ObserversUI.tsx         # Main bot control + iframe
-│           └── TranscriptPanel.tsx     # Live transcript sidebar
+│           └── ObserversUI.tsx         # Bot controls + iframe + TranscriptPanel export
 └── .env.example
 ```
 
@@ -89,7 +88,7 @@ Open http://localhost:5173
 ┌─────────────────────────────────────────────────────────────────┐
 │  Browser (React)                                                │
 │  ObserversUI.tsx  ──POST /api/transcript-bot/start──►           │
-│  TranscriptPanel.tsx ──subscribes Firebase Realtime DB──►       │
+│  TranscriptPanel (from ObserversUI.tsx) ──subscribes Firebase──►│
 └─────────────────────────────────────────────────────────────────┘
                                 │
                                 ▼
@@ -437,11 +436,15 @@ ObserversUI.tsx  state machine
       │               Firebase subscription active
       └── error    →  error message + "Retry" button
 
-TranscriptPanel.tsx  (sidebar)
+TranscriptPanel  (exported from ObserversUI.tsx, rendered in App.tsx sidebar)
       │  onValue(sessions/{session_id}/messages)
       ├── role=user       → gray label "You"
       ├── role=assistant  → violet label "Bot"
       └── role=tool       → amber label "Tool Call" + monospace text
+
+App.tsx  (no router — composes layout directly)
+      ├── <TranscriptPanel messages={messages} />   ← left sidebar
+      └── <main><ObserversUI onMessages={setMessages} /></main>
 ```
 
 ```ts
@@ -496,5 +499,6 @@ Adding an observer is purely additive — pass it to `PipelineTask`. The pipelin
 | `backend/api/google_calendar.py` | `get_upcoming_events`, `create_event` handlers and `CALENDAR_TOOLS` schema |
 | `backend/api/daily.py` | Daily.co room/token creation and room deletion |
 | `web-app/src/api/backendClient.ts` | `startTranscriptBot` / `stopTranscriptBot` HTTP calls |
-| `web-app/src/components/ObserversUI.tsx` | React state machine — Start/Stop controls, Daily iframe, Firebase subscription |
+| `web-app/src/components/ObserversUI.tsx` | Bot controls, Daily iframe, Firebase subscription + `TranscriptPanel` export |
+| `web-app/src/App.tsx` | Composes `TranscriptPanel` sidebar + `ObserversUI` main content — no router |
 | `.env.example` | Template for all required env vars |
