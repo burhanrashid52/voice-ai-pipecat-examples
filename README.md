@@ -16,9 +16,9 @@ pipecate-demo-examples/
 │   └── ...
 ├── web-app/
 │   └── src/
-│       ├── App.tsx
+│       ├── App.tsx                               # Composes sidebar + main (no router)
 │       ├── api/backendClient.ts
-│       └── components/WebSocketFlutter.tsx   # Dashboard: WS URL + transcript
+│       └── components/WebSocketFlutter.tsx       # Dashboard: WS URL + transcript; WebSocketTranscriptPanel sidebar
 └── .env.example
 ```
 
@@ -330,6 +330,16 @@ The key architectural difference from Examples 01–03: the bot is launched once
 ### React frontend (web dashboard)
 
 ```
+App.tsx
+  ├── <WebSocketTranscriptPanel messages={messages} />   ← left sidebar
+  └── <main>
+        <WebSocketFlutter onMessages={setMessages} />    ← right panel
+      </main>
+```
+
+`App.tsx` owns the `messages` state array and passes it down as props — `WebSocketFlutter` populates it via `onMessages`, `WebSocketTranscriptPanel` renders it. No React Router; there is only one page.
+
+```
 WebSocketFlutter.tsx
       │
       ├── mount  →  GET /api/websocket-bot/info  →  { ws_url, session_id }
@@ -377,6 +387,7 @@ The web app doesn't start or stop the bot — it just observes. The transcript p
 | `backend/api/firebase_observer.py` | `FirebaseTranscriptObserver` + Firebase init helpers |
 | `backend/api/google_calendar.py` | Calendar tool functions and `CALENDAR_TOOLS` schema |
 | `mobile-app/` | Flutter app — fetches WS URL, connects via `pipecat_flutter` SDK, plays TTS audio |
-| `web-app/src/components/WebSocketFlutter.tsx` | Web dashboard — WS URL display, New Session button, Firebase transcript |
+| `web-app/src/App.tsx` | Root layout — composes `WebSocketTranscriptPanel` sidebar + `WebSocketFlutter` main panel |
+| `web-app/src/components/WebSocketFlutter.tsx` | Web dashboard — WS URL display, New Session button, Firebase transcript; exports `WebSocketTranscriptPanel` |
 | `web-app/src/api/backendClient.ts` | `getWebSocketBotInfo` / `resetWebSocketBot` HTTP calls |
 | `.env.example` | Template for all required env vars |
