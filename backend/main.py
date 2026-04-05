@@ -1,52 +1,86 @@
 import asyncio
+import json
 import os
+import socket
 import sys
+import time
+import uuid
 from datetime import datetime, timezone
 
 import aiohttp
+import firebase_admin
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from firebase_admin import credentials, db
 from loguru import logger
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
-from pipecat.frames.frames import LLMMessagesFrame
+from pipecat.frames.frames import (
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
+    LLMMessagesFrame,
+    LLMTextFrame,
+    TranscriptionFrame,
+    UserStoppedSpeakingFrame,
+)
+from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
 from pipecat.processors.aggregators.openai_llm_context import OpenAILLMContext
+from pipecat.serializers.protobuf import ProtobufFrameSerializer
 from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.openai.stt import OpenAISTTService
-from pipecat.transports.daily.transport import DailyParams, DailyTransport
-from pipecat.transports.daily.utils import DailyRESTHelper
+from pipecat.transports.websocket.server import WebsocketServerParams, WebsocketServerTransport
 
-from backend.api.daily import create_room_with_tokens, delete_room
 from backend.api.google_calendar import get_upcoming_events, create_event, CALENDAR_TOOLS
+from backend.api.firebase_observer import FirebaseTranscriptObserver, init_firebase
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../.env"))
 
 logger.remove(0)
 logger.add(sys.stderr, level="DEBUG")
 
+_WS_PORT = int(os.getenv("WS_BOT_PORT", "8765"))
+_WS_SESSION_ID: str = uuid.uuid4().hex
+_ws_task: asyncio.Task | None = None
+_http_session: aiohttp.ClientSession | None = None
 
-# ---------------------------------------------------------------------------
-# Bot
-# ---------------------------------------------------------------------------
 
-async def run_bot(room_url: str, token: str):
-    transport = DailyTransport(
-        room_url,
-        token,
-        "CalendarBot",
-        DailyParams(
+def _lan_ip() -> str:
+    if host := os.getenv("WS_BOT_HOST"):
+        return host
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except Exception:
+        return "127.0.0.1"
+
+
+async def run_bot(host: str, port: int, session_id: str):
+    init_firebase()
+
+    session_ref = db.reference(f"sessions/{session_id}")
+    session_ref.child("status").set("active")
+
+    observer = FirebaseTranscriptObserver(session_ref)
+
+    transport = WebsocketServerTransport(
+        host=host,
+        port=port,
+        params=WebsocketServerParams(
             audio_in_enabled=True,
             audio_out_enabled=True,
+            add_wav_header=True,
             vad_enabled=True,
             vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.8)),
+            serializer=ProtobufFrameSerializer(),
         ),
     )
 
@@ -64,13 +98,10 @@ async def run_bot(room_url: str, token: str):
         {
             "role": "system",
             "content": (
-                "You are a helpful voice assistant with access to the user's Google Calendar. "
-                "You can fetch upcoming events and create new events using the tools provided. "
-                "Keep replies concise — one or two sentences. "
-                "When reporting events, read them naturally (e.g. 'You have a team standup at 10am'). "
-                "When asked to create an event, confirm what you created. "
-                "You are in a live voice conversation, so avoid lists or markdown. "
-                f"Today's date and time (UTC): {datetime.now(timezone.utc).strftime('%A, %B %d, %Y at %H:%M UTC')}."
+                "You are a helpful voice assistant in a mobile app. "
+                "You have access to the user's Google Calendar — you can fetch upcoming events and create new events. "
+                "Keep replies short — one or two sentences. "
+                "You are in a live voice conversation, so avoid lists or markdown."
             ),
         }
     ]
@@ -78,66 +109,52 @@ async def run_bot(room_url: str, token: str):
     context = OpenAILLMContext(messages, CALENDAR_TOOLS)
     context_aggregator = llm.create_context_aggregator(context)
 
-    pipeline = Pipeline(
-        [
-            transport.input(),
-            stt,
-            context_aggregator.user(),
-            llm,
-            tts,
-            transport.output(),
-            context_aggregator.assistant(),
-        ]
+    pipeline = Pipeline([
+        transport.input(),
+        stt,
+        context_aggregator.user(),
+        llm,
+        tts,
+        transport.output(),
+        context_aggregator.assistant(),
+    ])
+
+    task = PipelineTask(
+        pipeline,
+        params=PipelineParams(allow_interruptions=True),
+        observers=[observer],
     )
 
-    task = PipelineTask(pipeline, params=PipelineParams(allow_interruptions=True))
-
-    @transport.event_handler("on_first_participant_joined")
-    async def on_first_participant_joined(transport, participant):
-        await transport.capture_participant_transcription(participant["id"])
-        messages.append({
-            "role": "user",
-            "content": "Please greet the user and let them know you can help with their calendar.",
-        })
+    @transport.event_handler("on_client_connected")
+    async def on_client_connected(transport, websocket):
+        messages.append({"role": "user", "content": 'Say: "Hi! I\'m connected over WebSocket. What can I help you with?"'})
         await task.queue_frames([LLMMessagesFrame(messages)])
 
-    @transport.event_handler("on_participant_left")
-    async def on_participant_left(transport, participant, reason):
+    @transport.event_handler("on_client_disconnected")
+    async def on_client_disconnected(transport, websocket):
+        session_ref.child("status").set("ended")
         await task.cancel()
 
     runner = PipelineRunner()
     await runner.run(task)
 
 
-# ---------------------------------------------------------------------------
-# Shared state
-# ---------------------------------------------------------------------------
+def _start_ws_bot():
+    global _ws_task, _WS_SESSION_ID
+    if _ws_task and not _ws_task.done():
+        _ws_task.cancel()
+    _WS_SESSION_ID = uuid.uuid4().hex
+    _ws_task = asyncio.create_task(run_bot("0.0.0.0", _WS_PORT, _WS_SESSION_ID))
 
-_bot_procs: dict[str, asyncio.Task] = {}
-_daily_helper: DailyRESTHelper | None = None
-_http_session: aiohttp.ClientSession | None = None
-
-
-# ---------------------------------------------------------------------------
-# Lifespan
-# ---------------------------------------------------------------------------
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _daily_helper, _http_session
+    global _http_session
     _http_session = aiohttp.ClientSession()
-    _daily_helper = DailyRESTHelper(
-        daily_api_key=os.environ["DAILY_API_KEY"],
-        daily_api_url=os.getenv("DAILY_API_URL", "https://api.daily.co/v1"),
-        aiohttp_session=_http_session,
-    )
+    _start_ws_bot()
     yield
     await _http_session.close()
 
-
-# ---------------------------------------------------------------------------
-# App
-# ---------------------------------------------------------------------------
 
 app = FastAPI(lifespan=lifespan)
 
@@ -150,21 +167,18 @@ app.add_middleware(
 )
 
 
-# ---------------------------------------------------------------------------
-# Routes
-# ---------------------------------------------------------------------------
-
-@app.post("/api/calendar-bot/start")
-async def start():
-    room_url, bot_token, user_token = await create_room_with_tokens(_daily_helper)
-    _bot_procs[room_url] = asyncio.create_task(run_bot(room_url, bot_token))
-    return JSONResponse({"room_url": room_url, "token": user_token})
+@app.get("/api/websocket-bot/info")
+async def info():
+    return JSONResponse({
+        "ws_url": f"ws://{_lan_ip()}:{_WS_PORT}",
+        "session_id": _WS_SESSION_ID,
+    })
 
 
-@app.post("/api/calendar-bot/stop")
-async def stop(room_url: str):
-    task = _bot_procs.pop(room_url, None)
-    if task:
-        task.cancel()
-    await delete_room(_daily_helper, room_url)
-    return JSONResponse({"stopped": True})
+@app.post("/api/websocket-bot/reset")
+async def reset():
+    _start_ws_bot()
+    return JSONResponse({
+        "ws_url": f"ws://{_lan_ip()}:{_WS_PORT}",
+        "session_id": _WS_SESSION_ID,
+    })
