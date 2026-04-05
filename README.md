@@ -15,9 +15,11 @@ pipecate-demo-examples/
 │       └── firebase_observer.py        # FirebaseTranscriptObserver
 ├── web-app/
 │   └── src/
-│       ├── App.tsx
+│       ├── App.tsx                               # Composes sidebar + main (no router)
 │       ├── api/backendClient.ts
-│       └── components/PhoneBot.tsx     # Phone number input + call status + transcript
+│       └── components/
+│           ├── PhoneBot.tsx                      # Phone number input + call status; exports PhoneTranscriptPanel
+│           └── ObserversUI.tsx                   # Message type used by App.tsx
 └── .env.example
 ```
 
@@ -405,6 +407,16 @@ The `stream_sid` must be read from Twilio's `"start"` message before the pipelin
 ### React frontend
 
 ```
+App.tsx
+  ├── <PhoneTranscriptPanel messages={messages} />   ← left sidebar
+  └── <main>
+        <PhoneBot onMessages={setMessages} />         ← right panel
+      </main>
+```
+
+`App.tsx` owns the `messages` state array (typed as `Message[]` from `ObserversUI.tsx`). `PhoneBot` calls `onMessages` as the Firebase transcript updates; `PhoneTranscriptPanel` renders the sidebar. No React Router; there is only one page.
+
+```
 PhoneBot.tsx  state machine
       │
       ├── idle     →  phone number input + "Call" button
@@ -447,6 +459,8 @@ The web UI never embeds an iframe — the audio is on the phone. The browser's j
 | `backend/api/twilio.py` | `make_call`, `hangup_call` Twilio REST helpers |
 | `backend/api/firebase_observer.py` | `FirebaseTranscriptObserver` + Firebase init helpers |
 | `backend/api/google_calendar.py` | Calendar tool functions and `CALENDAR_TOOLS` schema |
-| `web-app/src/components/PhoneBot.tsx` | Phone number input, call status, transcript sidebar |
+| `web-app/src/App.tsx` | Root layout — composes `PhoneTranscriptPanel` sidebar + `PhoneBot` main panel |
+| `web-app/src/components/PhoneBot.tsx` | Phone number input, call status state machine; exports `PhoneTranscriptPanel` |
+| `web-app/src/components/ObserversUI.tsx` | `Message` type shared with `App.tsx` |
 | `web-app/src/api/backendClient.ts` | `startPhoneCall` / `stopPhoneCall` HTTP calls |
 | `.env.example` | Template for all required env vars |
