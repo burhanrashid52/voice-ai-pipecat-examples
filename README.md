@@ -15,9 +15,11 @@ pipecate-demo-examples/
 │       └── firebase_observer.py        # FirebaseTranscriptObserver
 ├── web-app/
 │   └── src/
-│       ├── App.tsx
+│       ├── App.tsx                                # Composes sidebar + main (no router)
 │       ├── api/backendClient.ts
-│       └── components/RecallMeeting.tsx  # Meeting URL input + status + transcript
+│       └── components/
+│           ├── RecallMeeting.tsx                  # Meeting URL input + status; exports RecallTranscriptPanel
+│           └── ObserversUI.tsx                    # Message type used by App.tsx
 └── .env.example
 ```
 
@@ -349,6 +351,16 @@ WS /api/meeting-bot/ws/{session_id}
 ### React frontend
 
 ```
+App.tsx
+  ├── <RecallTranscriptPanel messages={messages} />   ← left sidebar
+  └── <main>
+        <RecallMeeting onMessages={setMessages} />     ← right panel
+      </main>
+```
+
+`App.tsx` owns the `messages` state array (typed as `Message[]` from `ObserversUI.tsx`). `RecallMeeting` calls `onMessages` as the Firebase transcript updates; `RecallTranscriptPanel` renders the sidebar. No React Router; there is only one page.
+
+```
 RecallMeeting.tsx  state machine
       │
       ├── idle      →  meeting URL input + "Send Bot to Meeting"
@@ -393,6 +405,8 @@ The browser polls `getMeetingBotStatus` every 3 seconds until `in_call=true`, th
 | `backend/api/recall.py` | `send_bot_to_meeting`, `get_bot_status`, `remove_bot` Recall REST helpers |
 | `backend/api/firebase_observer.py` | `FirebaseTranscriptObserver` + Firebase init helpers |
 | `backend/api/google_calendar.py` | Calendar tool functions and `CALENDAR_TOOLS` schema |
-| `web-app/src/components/RecallMeeting.tsx` | Meeting URL input, joining status, polling, transcript sidebar |
+| `web-app/src/App.tsx` | Root layout — composes `RecallTranscriptPanel` sidebar + `RecallMeeting` main panel |
+| `web-app/src/components/RecallMeeting.tsx` | Meeting URL input, joining status, polling; exports `RecallTranscriptPanel` |
+| `web-app/src/components/ObserversUI.tsx` | `Message` type shared with `App.tsx` |
 | `web-app/src/api/backendClient.ts` | `startMeetingBot` / `getMeetingBotStatus` / `stopMeetingBot` HTTP calls |
 | `.env.example` | Template for all required env vars |
