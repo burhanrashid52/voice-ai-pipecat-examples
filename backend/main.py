@@ -23,7 +23,7 @@ from pipecat.services.openai.stt import OpenAISTTService
 from pipecat.transports.daily.transport import DailyParams, DailyTransport
 from pipecat.transports.daily.utils import DailyRESTHelper
 
-from api.daily import create_room_with_tokens, delete_room
+from backend.api.daily import create_room_with_tokens, delete_room
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../.env"))
 
