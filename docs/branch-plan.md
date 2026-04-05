@@ -59,7 +59,7 @@ pipecate-demo-examples/
 5. Trim `requirements.txt` to only needed packages
 6. Remove React Router from `web-app/`; render the single example directly in `App.tsx`
 7. Strip all unrelated example components from `web-app/src/`
-8. Update `README.md` with example-specific setup and run instructions
+8. Update `README.md` with example-specific setup, run instructions, **and a full walkthrough** covering: data flow, pipeline explanation, key code sections with snippets, and a diff table vs the previous example
 9. Remove leftover empty directories from disk (e.g. `backend/examples/`, `backend/observers/`, `backend/tools/`, `mobile-app/` build artifacts) — these are not tracked by git but persist after `git rm`
 
 ---
@@ -98,4 +98,4 @@ pipecate-demo-examples/
 
 - **Backend** — merge `app.py`, `router.py`, and `bot.py` into a single `main.py`. The multi-file split is only warranted when all examples run together; for a standalone demo it adds noise.
 - **Web app** — flatten fully. No React Router, no `examples/` subfolder. `App.tsx` renders the one example component directly.
-- **README** — write an example-specific README per branch covering env vars, dependencies, and how to run.
+- **README** — write an example-specific README per branch covering env vars, dependencies, how to run, and a full walkthrough (data flow diagram, pipeline breakdown, key code snippets, diff vs previous example).
