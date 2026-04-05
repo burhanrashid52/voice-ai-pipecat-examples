@@ -69,7 +69,7 @@ pipecate-demo-examples/
 | Branch | Status |
 |---|---|
 | `example-01-daily` | Done |
-| `example-02-google-calendar` | Not started |
+| `example-02-google-calendar` | Done |
 | `example-03-firebase` | Not started |
 | `example-04-websocket-flutter` | Not started |
 | `example-05-twilio` | Not started |
