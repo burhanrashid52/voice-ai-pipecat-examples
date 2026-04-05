@@ -1,23 +1,22 @@
-# Example 06 — Recall.ai: Meeting Bot
+# Example 07 — Human Avatar: Tavus CVI (iframe)
 
-A Pipecat bot that joins any **Zoom, Google Meet, or Microsoft Teams** call via [Recall.ai](https://recall.ai). Recall sends the meeting's mixed audio to our FastAPI WebSocket endpoint as JSON events. A custom `RecallFrameSerializer` bridges Recall's audio format into Pipecat's frame system. The live transcript appears in the web dashboard via Firebase.
+A Pipecat voice + calendar bot with a **talking video avatar** powered by [Tavus CVI](https://tavus.io). The backend uses `TavusTransport` — no Daily.co room is created manually. Tavus manages the conversation room internally and returns a `conversation_url`. The browser embeds this URL in an `<iframe>`, giving the user a full Tavus-hosted avatar experience.
 
 ## Project Structure
 
 ```
 pipecate-demo-examples/
 ├── backend/
-│   ├── main.py                         # FastAPI app + Recall routes + bot pipeline
+│   ├── main.py                         # FastAPI app + Tavus routes + bot pipeline
 │   ├── requirements.txt
 │   └── api/
-│       ├── recall.py                   # Recall.ai REST helpers (send_bot, status, remove)
-│       ├── google_calendar.py          # Google Calendar tool functions + tool list
-│       └── firebase_observer.py        # FirebaseTranscriptObserver
+│       ├── tavus.py                    # Tavus REST helpers (create_conversation, end_conversation)
+│       └── google_calendar.py          # Google Calendar tool functions + tool list
 ├── web-app/
 │   └── src/
 │       ├── App.tsx
 │       ├── api/backendClient.ts
-│       └── components/RecallMeeting.tsx  # Meeting URL input + status + transcript
+│       └── components/TavusAvatar.tsx  # Start Avatar + iframe
 └── .env.example
 ```
 
@@ -36,22 +35,13 @@ cp .env.example .env
 | `OPENAI_API_KEY` | [OpenAI Platform](https://platform.openai.com/api-keys) |
 | `CARTESIA_API_KEY` | [Cartesia Dashboard](https://play.cartesia.ai) → API Keys |
 | `CARTESIA_VOICE_ID` | Cartesia Dashboard → Voices → pick a voice → copy ID |
-| `RECALLAI_API_KEY` | [Recall Dashboard](https://app.recall.ai) → Settings → API Keys |
-| `RECALLAI_REGION` | `us-west-2` (default) or your Recall region |
-| `PUBLIC_WS_BASE_URL` | Publicly reachable WSS URL for your server (Recall needs to reach it) |
+| `TAVUS_API_KEY` | [Tavus Dashboard](https://platform.tavus.io) → API Keys |
+| `TAVUS_REPLICA_ID` | Tavus Dashboard → Replicas → pick a replica → copy ID |
+| `TAVUS_PERSONA_ID` | *(optional)* Tavus Dashboard → Personas — defaults to `pipecat-stream` |
 | `GOOGLE_CALENDAR_CREDENTIALS` | Google Cloud Console → Service Account JSON (single-line) |
 | `GOOGLE_CALENDAR_ID` | `primary` or your shared calendar ID |
-| `FIREBASE_SERVICE_ACCOUNT` | Firebase Console → Service Account JSON (single-line) |
-| `VITE_FIREBASE_DATABASE_URL` | Firebase Console → Realtime Database URL |
 
-#### Public URL requirement
-
-Recall.ai needs to reach your WebSocket endpoint to stream audio. Use [ngrok](https://ngrok.com) or similar during development:
-
-```bash
-ngrok http 7860
-# Copy the wss URL → PUBLIC_WS_BASE_URL (e.g. wss://abc123.ngrok.io)
-```
+No `DAILY_API_KEY`, no Firebase needed.
 
 ### 2. Backend
 
@@ -63,7 +53,7 @@ pip install -r requirements.txt
 uvicorn main:app --port 7860 --reload
 ```
 
-### 3. Web dashboard
+### 3. Web app
 
 ```bash
 cd web-app
@@ -71,19 +61,17 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, paste a meeting URL, and click **Send Bot to Meeting**.
+Open http://localhost:5173, click **Start Avatar**, and wait a few seconds for the avatar to appear.
 
 ---
 
 ## How it works
 
-1. Paste a Zoom/Meet/Teams URL and click **Send Bot to Meeting**
-2. Backend calls Recall REST API to deploy a bot to that meeting
-3. The web dashboard polls Recall every 3 seconds until the bot shows `in_call`
-4. Once in the call, Recall opens a WebSocket to `/api/meeting-bot/ws/{session_id}` and starts streaming the meeting's mixed audio
-5. Pipecat processes audio through the pipeline: STT → LLM (+calendar tools) → TTS
-6. Live transcript appears in the sidebar via Firebase
-7. Click **Remove Bot from Meeting** to end the session
+1. Click **Start Avatar** — backend calls Tavus REST API to create a conversation, gets back `conversation_id` and `conversation_url`
+2. Backend spawns the `TavusTransport` bot pipeline as an asyncio task
+3. Browser embeds `conversation_url` in an `<iframe>` — Tavus handles UI, video rendering, and lip-sync
+4. Talk to the avatar — audio goes through Pipecat: STT → LLM (+calendar tools) → TTS → Tavus lip-sync
+5. Click **Stop Avatar** to end the session
 
 ---
 
@@ -92,46 +80,36 @@ Open http://localhost:5173, paste a meeting URL, and click **Send Bot to Meeting
 ### The big picture
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│  Browser (React)                                                    │
-│  RecallMeeting.tsx  ──POST /api/meeting-bot/start──►                │
-│  polls GET /api/meeting-bot/status/{id}                             │
-│  subscribes Firebase → transcript panel                             │
-└─────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│  Browser (React)                                                 │
+│  TavusAvatar.tsx  ──POST /api/avatar-iframe/start──►             │
+└──────────────────────────────────────────────────────────────────┘
                                 │
                                 ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│  FastAPI  (main.py)                                                 │
-│  1. send_bot_to_meeting(meeting_url, ws_url)  → Recall REST API    │
-│  2. recall_bot_id, session_id  ──────────────────────────────────► │
-└─────────────────────────────────────────────────────────────────────┘
-                                │
-                                ▼  Recall deploys bot to meeting
-┌─────────────────────────────────────────────────────────────────────┐
-│  Zoom / Google Meet / Teams                                         │
-│  "PipecatBot" joins the call                                        │
-│  Recall starts streaming mixed audio                                │
-└─────────────────────────────────────────────────────────────────────┘
-                                │  WS: audio_mixed_raw.data events
-                                ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│  FastAPI  WS /api/meeting-bot/ws/{session_id}                       │
-│  Recall connects here                                               │
-│                                                                     │
-│  FastAPIWebsocketTransport.input()                                  │
-│       │  JSON: { event: "audio_mixed_raw.data",                     │
-│       │          data: { data: { buffer: "<base64 PCM>" } } }       │
-│       ▼  RecallFrameSerializer.deserialize()                        │
-│       │  InputAudioRawFrame  (16 kHz mono PCM)                      │
-│       ▼                                                             │
-│  STT → LLM (+tools) → TTS                                          │
-│       │  AudioRawFrame                                              │
-│       ▼  RecallFrameSerializer.serialize()  →  JSON (audio_output)  │
-│  FastAPIWebsocketTransport.output()                                 │
-│       │  (dropped if no client is listening — focus is on STT/LLM) │
-│                                                                     │
-│  FirebaseTranscriptObserver → Firebase → web dashboard              │
-└─────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│  FastAPI  (main.py)                                              │
+│  1. create_conversation()  → conversation_id, conversation_url  │
+│  2. asyncio.create_task(run_bot(conversation_url))              │
+│  3. return { conversation_id, conversation_url }  ───────────►  │
+└──────────────────────────────────────────────────────────────────┘
+                │                              │
+                │                              ▼
+                │                 Browser embeds <iframe src={conversation_url}>
+                │                 User sees Tavus avatar UI, speaks
+                │
+                ▼  TavusTransport connects to Tavus room (WebRTC via Daily.co)
+┌──────────────────────────────────────────────────────────────────┐
+│  Bot pipeline  (run_bot in main.py)                              │
+│                                                                  │
+│  TavusTransport.input()                                          │
+│       │  AudioRawFrame (user's voice from Tavus room)           │
+│       ▼                                                          │
+│  SileroVAD → STT → LLM (+tools) → TTS                           │
+│       │  AudioRawFrame (TTS output)                              │
+│       ▼                                                          │
+│  TavusTransport.output()                                         │
+│       │  sends TTS audio to Tavus → avatar lip-syncs             │
+└──────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -139,29 +117,27 @@ Open http://localhost:5173, paste a meeting URL, and click **Send Bot to Meeting
 ### Session lifecycle
 
 ```
-Browser                 FastAPI                 Recall API              Meeting
-   │                       │                        │                       │
-   │── POST /start ────────►                        │                       │
-   │   meeting_url=...      │                        │                       │
-   │                       │── POST /api/v1/bot/ ───►                       │
-   │                       │   meeting_url + ws_url  │                      │
-   │                       │◄── { id: recall_bot_id }│                      │
-   │◄── { recall_bot_id,   │                        │                       │
-   │      session_id } ────│                        │                       │
-   │                       │                        │── bot joins ──────────►
-   │  poll every 3s ───────►                        │                       │
-   │  GET /status/{id}     │── GET /api/v1/bot/{id} ►                       │
-   │◄── { status, in_call }│◄── status_changes ─────│                       │
-   │  (repeat until in_call=true)                   │                       │
-   │  subscribe Firebase                            │                       │
-   │                       │                        │── WS connect ─────────►
-   │                       │  FastAPIWebsocket.accept()                     │
-   │                       │  run_recall_bot(ws, session_id)                │
-   │  [transcript flows via Firebase ←── observer ─── pipeline]            │
-   │                       │                        │                       │
-   │── POST /stop ─────────►                        │                       │
-   │   recall_bot_id=...   │── POST /bot/{id}/leave_call/ ──────────────────►
-   │◄── { stopped } ───────│                        │                       │
+Browser                 FastAPI                 Tavus API
+   │                       │                       │
+   │── POST /start ────────►                       │
+   │                       │── POST /v2/conversations ──────────────►
+   │                       │   { replica_id, persona_id }           │
+   │                       │◄── { conversation_id,                  │
+   │                       │      conversation_url } ───────────────│
+   │                       │                       │
+   │                       │  asyncio.create_task(run_bot(conv_url))│
+   │                       │  TavusTransport connects to conv room  │
+   │                       │                       │
+   │◄── { conversation_id, │                       │
+   │      conversation_url }│                      │
+   │                       │                       │
+   │  <iframe src={conv_url}>                      │
+   │  user joins + speaks  │                       │
+   │                       │                       │
+   │── POST /stop ─────────►                       │
+   │   conversation_id=... │  task.cancel()        │
+   │                       │── POST /v2/conversations/{id}/end ─────►
+   │◄── { stopped } ───────│                       │
 ```
 
 ---
@@ -169,179 +145,178 @@ Browser                 FastAPI                 Recall API              Meeting
 ### The Pipecat pipeline
 
 ```
-FastAPIWebsocketTransport.input()   ← Recall.ai WebSocket
+TavusTransport.input()      ← user audio from Tavus room (WebRTC via Daily.co)
       │
-      │  JSON: { event: "audio_mixed_raw.data",
-      │          data.data.buffer: "<base64 16kHz PCM>" }
-      │
-      ▼  RecallFrameSerializer.deserialize()
-      │  InputAudioRawFrame  (16 kHz mono PCM)
+      │  AudioRawFrame
       ▼
 [SileroVAD via LLMContextAggregatorPair]
-      │
+      │  user_params=LLMUserAggregatorParams(vad_analyzer=...)
       ▼
-OpenAISTTService  (Whisper)         → TranscriptionFrame
+OpenAISTTService  (Whisper)       → TranscriptionFrame
       │
       ▼
 context_aggregator.user()
-      │
+      │  LLMContext  [system (added on_client_connected), ...history, user]
       ▼
 OpenAILLMService  (GPT-4o + CALENDAR_TOOLS)
       │
       ├──[tool call]──────────► Calendar API → result_callback
       └──[text chunks]────────► CartesiaTTSService
                                       │
-                                      │  AudioRawFrame
+                                      │  AudioRawFrame chunks
                                       ▼
-                    RecallFrameSerializer.serialize()
-                                      │  JSON: audio_output.data (base64)
-                                      ▼
-                    FastAPIWebsocketTransport.output()
-                                      │  (dropped if no listener — that's fine)
+                          TavusTransport.output()
+                                      │  audio → Tavus avatar lip-sync
 ```
 
 ```python
-transport = FastAPIWebsocketTransport(
-    websocket=websocket,
-    params=FastAPIWebsocketParams(
+transport = TavusTransport(
+    bot_name="PipecatBot",
+    api_key=os.environ["TAVUS_API_KEY"],
+    replica_id=os.environ["TAVUS_REPLICA_ID"],
+    persona_id=os.environ.get("TAVUS_PERSONA_ID", "pipecat-stream"),
+    session=session,   # aiohttp.ClientSession
+    params=TavusParams(
         audio_in_enabled=True,
         audio_out_enabled=True,
-        add_wav_header=False,
-        serializer=RecallFrameSerializer(),
+        microphone_out_enabled=False,   # bot doesn't use local mic
     ),
 )
 ```
 
-Note: **no VAD on the transport** — for the Recall example, VAD is handled via `LLMContextAggregatorPair` with `LLMUserAggregatorParams(vad_analyzer=...)` instead of being embedded in the transport params. This is an alternative configuration pattern for pipelines where the transport does not natively support VAD.
+`microphone_out_enabled=False` tells `TavusTransport` not to capture local microphone audio on the backend — the bot's audio input comes from the remote participant (the user in the iframe).
 
 ---
 
 ### Key components
 
-#### Custom serializer — `RecallFrameSerializer`
+#### Transport — `TavusTransport`
 
 ```
-Incoming (deserialize):
-  JSON { event: "audio_mixed_raw.data",
-         data: { data: { buffer: "<base64>" } } }
-      │
+Tavus CVI room  (built on Daily.co WebRTC)
+      │  user audio stream
       ▼
-  base64.b64decode(buffer)  →  raw PCM bytes (16 kHz mono)
-      │
-      ▼
-  InputAudioRawFrame(audio=pcm, sample_rate=16000, num_channels=1)
-
-Outgoing (serialize):
-  InputAudioRawFrame
-      │
-      ▼
-  base64.b64encode(frame.audio)
-      │
-      ▼
-  JSON { event: "audio_output.data",
-         data: { buffer, sample_rate, num_channels } }
-  (returned; dropped by transport if no WebSocket client is listening)
+TavusTransport
+      ├── input()   →  AudioRawFrame (user speech) into pipeline
+      ├── VAD       →  handled by LLMContextAggregatorPair (not transport params)
+      └── output()  ←  AudioRawFrame (TTS) → Tavus lip-sync engine
 ```
 
-```python
-class RecallFrameSerializer(FrameSerializer):
-    SAMPLE_RATE = 16000
-    CHANNELS = 1
-
-    async def deserialize(self, data: str | bytes) -> Frame | None:
-        msg = json.loads(data)
-        if msg.get("event") != "audio_mixed_raw.data":
-            return None
-        pcm_bytes = base64.b64decode(msg["data"]["data"]["buffer"])
-        return InputAudioRawFrame(audio=pcm_bytes, sample_rate=self.SAMPLE_RATE, num_channels=self.CHANNELS)
-
-    async def serialize(self, frame) -> str | bytes | None:
-        if not isinstance(frame, InputAudioRawFrame):
-            return None
-        b64 = base64.b64encode(frame.audio).decode("ascii")
-        return json.dumps({"event": "audio_output.data", "data": {"buffer": b64, ...}})
-```
-
-This is the core showcase of Example 06: a custom serializer is all you need to bridge any third-party audio source into the Pipecat pipeline. The pipeline stages (STT, LLM, TTS, observer) don't change at all.
+`TavusTransport` is a thin wrapper around Daily.co's WebRTC stack, pre-configured for Tavus rooms. The `conversation_url` is a `tavus.daily.co/...` room. Pipecat connects to it as a participant — the same way a user would join via the iframe, except the bot doesn't have a video track.
 
 ---
 
-#### Recall REST helper (`backend/api/recall.py`)
+#### Context setup — `LLMContext` + `LLMContextAggregatorPair`
 
-```
-send_bot_to_meeting(http_session, meeting_url, ws_url, bot_name)
-      │
-      ▼
-POST https://{region}.recall.ai/api/v1/bot/
-      {
-        meeting_url,
-        bot_name,
-        recording_config: {
-          audio_mixed_raw: {},
-          realtime_endpoints: [{ type: "websocket", url: ws_url, events: ["audio_mixed_raw.data"] }]
-        }
-      }
-      │
-      ▼
-{ id: recall_bot_id, ... }
-
-get_bot_status(http_session, recall_bot_id)
-      │
-      ▼
-GET .../api/v1/bot/{id}/  →  { status_changes: [...] }
-      │
-      ▼
-current_status = status_changes[-1].code
-in_call = current_status in ("in_call_not_recording", "in_call_recording", "recording")
-
-remove_bot(http_session, recall_bot_id)
-      │
-      ▼
-POST .../api/v1/bot/{id}/leave_call/
+```python
+context = LLMContext(tools=CALENDAR_TOOLS)
+context_aggregator = LLMContextAggregatorPair(
+    context,
+    user_params=LLMUserAggregatorParams(
+        vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.8)),
+    ),
+)
 ```
 
-The `realtime_endpoints` configuration is what tells Recall to open a WebSocket to our server and stream `audio_mixed_raw.data` events. Without this config, Recall would only record — it wouldn't stream audio to us in real time.
+Unlike Examples 01–05 which use `OpenAILLMContext` + `llm.create_context_aggregator()`, this example uses the lower-level `LLMContext` + `LLMContextAggregatorPair`. The difference: VAD is passed to the *aggregator* (`LLMUserAggregatorParams`) rather than to the transport. Both approaches are equivalent — this pattern is common when the transport doesn't natively support VAD params.
+
+The system prompt is added dynamically in the `on_client_connected` handler (not at construction time):
+
+```python
+@transport.event_handler("on_client_connected")
+async def on_client_connected(transport, participant):
+    context.add_message({"role": "system", "content": "You are a friendly AI avatar..."})
+    context.add_message({"role": "user", "content": "Please greet the user warmly..."})
+    await task.queue_frames([LLMRunFrame()])
+```
+
+`LLMRunFrame` triggers the LLM immediately (no waiting for user speech) — same effect as `LLMMessagesFrame` in earlier examples.
+
+---
+
+#### Tavus REST helper (`backend/api/tavus.py`)
+
+```
+create_conversation()
+      │
+      ▼
+POST https://tavusapi.com/v2/conversations
+      { replica_id, persona_id }
+      │
+      ▼
+{ conversation_id, conversation_url }
+
+end_conversation(conversation_id)
+      │
+      ▼
+POST https://tavusapi.com/v2/conversations/{id}/end
+```
+
+```python
+async def create_conversation() -> tuple[str, str]:
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            "https://tavusapi.com/v2/conversations",
+            headers={"x-api-key": os.environ["TAVUS_API_KEY"], "Content-Type": "application/json"},
+            json={"replica_id": os.environ["TAVUS_REPLICA_ID"], "persona_id": os.environ.get("TAVUS_PERSONA_ID", "pipecat-stream")},
+        ) as resp:
+            data = await resp.json()
+    return data["conversation_id"], data["conversation_url"]
+```
 
 ---
 
 ### Event handlers
 
 ```
-WebSocket event                     Action
-─────────────────────────────────   ──────────────────────────────────────────────────
-on_client_disconnected         →    session_ref.child("status").set("ended")
-                                    task.cancel()
+Tavus event                         Action
+─────────────────────────────────   ───────────────────────────────────────────────────
+on_client_connected            →    context.add_message(system prompt)
+                                    context.add_message(greeting prompt)
+                                    queue LLMRunFrame → bot speaks first
+
+on_client_disconnected         →    task.cancel()
 ```
 
-There is no `on_client_connected` handler — Recall starts streaming audio immediately when the WebSocket connects, so no greeting prompt is needed. The LLM waits for speech input from the meeting before responding.
+```python
+@transport.event_handler("on_client_connected")
+async def on_client_connected(transport, participant):
+    context.add_message({"role": "system", "content": "You are a friendly AI avatar powered by Tavus..."})
+    context.add_message({"role": "user", "content": "Please greet the user warmly and introduce yourself as an AI avatar."})
+    await task.queue_frames([LLMRunFrame()])
+
+@transport.event_handler("on_client_disconnected")
+async def on_client_disconnected(transport, participant):
+    await task.cancel()
+```
 
 ---
 
 ### FastAPI server
 
 ```
-POST /api/meeting-bot/start?meeting_url=...&recall_bot_name=...
+App startup (lifespan)
       │
-      ├── session_id = uuid4().hex
-      ├── ws_url = PUBLIC_WS_BASE_URL + /api/meeting-bot/ws/{session_id}
-      ├── send_bot_to_meeting(meeting_url, ws_url)  → recall_bot_id
-      ├── _recall_sessions[recall_bot_id] = { session_id, stop_event, pipeline_task }
-      └── return { recall_bot_id, session_id }
+      └── aiohttp.ClientSession  (shared)
 
-GET /api/meeting-bot/status/{recall_bot_id}
+POST /api/avatar-iframe/start
       │
-      ├── get_bot_status(recall_bot_id)
-      └── return { status, session_id, in_call }
+      ├── create_conversation()  → conversation_id, conversation_url
+      ├── asyncio.create_task(run_bot(conversation_url))
+      └── return { conversation_id, conversation_url }
 
-POST /api/meeting-bot/stop?recall_bot_id=...
+POST /api/avatar-iframe/stop?conversation_id=...
       │
-      ├── session["stop_event"].set()
-      └── remove_bot(recall_bot_id)
+      ├── task.cancel()
+      └── end_conversation(conversation_id)
+```
 
-WS /api/meeting-bot/ws/{session_id}
-      │
-      ├── accept WebSocket
-      └── run_recall_bot(websocket, session_id)
+```python
+@app.post("/api/avatar-iframe/start")
+async def start():
+    conversation_id, conversation_url = await create_conversation()
+    _bot_procs[conversation_id] = asyncio.create_task(run_bot(conversation_url))
+    return JSONResponse({"conversation_id": conversation_id, "conversation_url": conversation_url})
 ```
 
 ---
@@ -349,39 +324,45 @@ WS /api/meeting-bot/ws/{session_id}
 ### React frontend
 
 ```
-RecallMeeting.tsx  state machine
+TavusAvatar.tsx  state machine
       │
-      ├── idle      →  meeting URL input + "Send Bot to Meeting"
-      ├── starting  →  "Creating Recall.ai bot…"
-      ├── joining   →  yellow pulse + bot status + poll every 3s + "Cancel"
-      ├── active    →  green pulse + Recall/session IDs + "Remove Bot" button
-      │               Firebase subscription active → transcript panel
-      └── error     →  error message + "Try Again"
+      ├── idle     →  "Start Avatar" button
+      ├── loading  →  "Starting avatar — this may take a few seconds…"
+      ├── active   →  <iframe src={conversation_url}> + "Stop Avatar" button
+      └── error    →  error message + "Retry"
 ```
 
 ```ts
 // backendClient.ts
-startMeetingBot(meetingUrl, botName?)   // POST /api/meeting-bot/start
-getMeetingBotStatus(recallBotId)        // GET  /api/meeting-bot/status/{id}
-stopMeetingBot(recallBotId)             // POST /api/meeting-bot/stop
+startAvatarIframe()                       // POST /api/avatar-iframe/start → { conversation_id, conversation_url }
+stopAvatarIframe(conversation_id)         // POST /api/avatar-iframe/stop?conversation_id=...
 ```
 
-The browser polls `getMeetingBotStatus` every 3 seconds until `in_call=true`, then subscribes to Firebase and shows the transcript. The polling loop is cleared as soon as the bot is confirmed in the meeting.
+```tsx
+<iframe
+  src={session.conversation_url}
+  allow="microphone; camera; display-capture"
+  title="Tavus avatar conversation"
+  className="w-full h-[600px] rounded-xl border border-gray-700"
+/>
+```
+
+The `conversation_url` is a `tavus.daily.co/...` URL. Unlike the Daily examples, there is no `?t=token` — Tavus rooms are publicly joinable via the URL alone. The iframe renders Tavus's built-in UI including the avatar video and controls.
 
 ---
 
-### What's different from Example 05
+### What's different from Example 06
 
-| | Example 05 | Example 06 |
+| | Example 06 | Example 07 |
 |---|---|---|
-| Transport | `FastAPIWebsocketTransport` + Twilio | `FastAPIWebsocketTransport` + Recall |
-| Serializer | `TwilioFrameSerializer` (mulaw) | `RecallFrameSerializer` (base64 PCM) |
-| Who connects to our WS | Twilio | Recall.ai |
-| Session start | `POST /call` → Twilio places phone call | `POST /start` → Recall joins meeting |
-| Audio source | Callee's phone (8 kHz mulaw) | Meeting mixed audio (16 kHz PCM) |
-| New env vars | `TWILIO_*`, `PUBLIC_BASE_URL` | `RECALLAI_API_KEY`, `RECALLAI_REGION` |
-| Status polling | None (Twilio webhook-driven) | Browser polls `/status` every 3s |
-| Web UI | Phone number input + hang up | Meeting URL input + joining status |
+| Transport | `FastAPIWebsocketTransport` + Recall | `TavusTransport` |
+| Audio source | Meeting mixed audio via Recall WS | User in Tavus conversation room |
+| Avatar | None (audio-only) | Tavus video avatar with lip-sync |
+| Web UI | Meeting URL input + transcript | `<iframe>` embedding Tavus conversation |
+| Firebase | Required (transcript) | Not used |
+| Context type | `LLMContext` + `LLMContextAggregatorPair` | `LLMContext` + `LLMContextAggregatorPair` |
+| Session start | Recall deploys a bot | Tavus creates a conversation room |
+| New env vars | `RECALLAI_*` | `TAVUS_API_KEY`, `TAVUS_REPLICA_ID`, `TAVUS_PERSONA_ID` |
 
 ---
 
@@ -389,10 +370,9 @@ The browser polls `getMeetingBotStatus` every 3 seconds until `in_call=true`, th
 
 | File | Purpose |
 |------|---------|
-| `backend/main.py` | FastAPI server — `/start`, `/status`, `/stop`, `/ws` routes + bot pipeline |
-| `backend/api/recall.py` | `send_bot_to_meeting`, `get_bot_status`, `remove_bot` Recall REST helpers |
-| `backend/api/firebase_observer.py` | `FirebaseTranscriptObserver` + Firebase init helpers |
+| `backend/main.py` | FastAPI server — lifespan, `/api/avatar-iframe/start` + `/stop` routes, `run_bot` pipeline |
+| `backend/api/tavus.py` | `create_conversation`, `end_conversation` Tavus REST helpers |
 | `backend/api/google_calendar.py` | Calendar tool functions and `CALENDAR_TOOLS` schema |
-| `web-app/src/components/RecallMeeting.tsx` | Meeting URL input, joining status, polling, transcript sidebar |
-| `web-app/src/api/backendClient.ts` | `startMeetingBot` / `getMeetingBotStatus` / `stopMeetingBot` HTTP calls |
+| `web-app/src/components/TavusAvatar.tsx` | React state machine — Start Avatar, iframe embed, Stop Avatar |
+| `web-app/src/api/backendClient.ts` | `startAvatarIframe` / `stopAvatarIframe` HTTP calls |
 | `.env.example` | Template for all required env vars |
