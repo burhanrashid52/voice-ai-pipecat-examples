@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDatabase, ref, onValue, off, DataSnapshot } from "firebase/database";
 import { getWebSocketBotInfo, resetWebSocketBot, type WebSocketBotInfo } from "../api/backendClient";
-import { type Message } from "./ObserversUI";
 
-export { type Message };
+export type Message = { role: "user" | "bot"; text: string; ts: number };
 
 function getFirebaseApp() {
   return getApps().length

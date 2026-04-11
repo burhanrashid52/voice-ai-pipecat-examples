@@ -52,7 +52,7 @@ cd backend
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --port 7860 --reload
+uvicorn main:app --host 0.0.0.0 --port 7860 --reload
 ```
 
 ### 3. Web dashboard

@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "756275165135",
+    "firebase_url": "https://pipecat-demo-examples-default-rtdb.firebaseio.com",
+    "project_id": "pipecat-demo-examples",
+    "storage_bucket": "pipecat-demo-examples.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:756275165135:android:52c3e57b349a05aec644ba",
+        "android_client_info": {
+          "package_name": "com.pipecatdemo.pipecat_demo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD7FnvO_CpHV50fFN5wKG8uypE_iOXzrTs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

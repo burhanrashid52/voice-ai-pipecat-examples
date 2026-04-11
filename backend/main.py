@@ -1,33 +1,20 @@
 import asyncio
-import json
 import os
 import socket
 import sys
-import time
 import uuid
-from datetime import datetime, timezone
+from contextlib import asynccontextmanager
 
 import aiohttp
-import firebase_admin
-from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from firebase_admin import credentials, db
+from firebase_admin import db
 from loguru import logger
-
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
-from pipecat.frames.frames import (
-    LLMFullResponseEndFrame,
-    LLMFullResponseStartFrame,
-    LLMMessagesFrame,
-    LLMTextFrame,
-    TranscriptionFrame,
-    UserStoppedSpeakingFrame,
-)
-from pipecat.observers.base_observer import BaseObserver, FramePushed
+from pipecat.frames.frames import (LLMMessagesFrame)
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -38,8 +25,8 @@ from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.openai.stt import OpenAISTTService
 from pipecat.transports.websocket.server import WebsocketServerParams, WebsocketServerTransport
 
-from backend.api.google_calendar import get_upcoming_events, create_event, CALENDAR_TOOLS
 from backend.api.firebase_observer import FirebaseTranscriptObserver, init_firebase
+from backend.api.google_calendar import get_upcoming_events, create_event, CALENDAR_TOOLS
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../.env"))
 
@@ -139,12 +126,34 @@ async def run_bot(host: str, port: int, session_id: str):
     await runner.run(task)
 
 
-def _start_ws_bot():
-    global _ws_task, _WS_SESSION_ID
+async def _stop_ws_bot():
+    global _ws_task
     if _ws_task and not _ws_task.done():
         _ws_task.cancel()
-    _WS_SESSION_ID = uuid.uuid4().hex
-    _ws_task = asyncio.create_task(run_bot("0.0.0.0", _WS_PORT, _WS_SESSION_ID))
+        try:
+            await _ws_task
+        except (asyncio.CancelledError, Exception):
+            pass
+        _ws_task = None
+    # Give the OS a moment to release the port after the task exits.
+    for _ in range(10):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex(("127.0.0.1", _WS_PORT)) != 0:
+                break
+        await asyncio.sleep(0.2)
+
+
+def _start_ws_bot():
+    global _ws_task, _WS_SESSION_ID
+
+    async def _restart():
+        await _stop_ws_bot()
+        global _WS_SESSION_ID
+        _WS_SESSION_ID = uuid.uuid4().hex
+        global _ws_task
+        _ws_task = asyncio.create_task(run_bot("0.0.0.0", _WS_PORT, _WS_SESSION_ID))
+
+    asyncio.create_task(_restart())
 
 
 @asynccontextmanager
@@ -153,6 +162,7 @@ async def lifespan(app: FastAPI):
     _http_session = aiohttp.ClientSession()
     _start_ws_bot()
     yield
+    await _stop_ws_bot()
     await _http_session.close()
 
 
