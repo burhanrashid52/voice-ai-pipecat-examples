@@ -28,3 +28,4 @@ mobile-app/.flutter-plugins-dependencies
 *.swp
 .DS_Store
 /mobile-app/assets/config.json
+/.fvm
