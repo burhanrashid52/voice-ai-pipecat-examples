@@ -2,7 +2,7 @@
 
 A progressive collection of voice AI examples built with [Pipecat](https://github.com/pipecat-ai/pipecat), demonstrating real-world features from a basic voice bot all the way to talking video avatars.
 
-> **YouTube walkthrough:** [Watch on YouTube](https://www.youtube.com/watch?v=PLACEHOLDER)
+> **YouTube walkthrough:** [Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs)
 
 **Want to try a specific feature?** Each example also lives on its own branch with a self-contained setup — including a full walkthrough, use case diagram, infrastructure overview, and pipeline explanation. Check out the one you want and follow its README directly:
 
@@ -109,7 +109,7 @@ Open [http://localhost:5173](http://localhost:5173) — use the sidebar to switc
 
 ### Example 01 — Basic Daily.co Bot
 
-> Branch: [`example-01-daily`](../../tree/example-01-daily) · [▶ YouTube](https://www.youtube.com/watch?v=PLACEHOLDER&t=0s)
+> Branch: [`example-01-daily`](../../tree/example-01-daily) · [▶ Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=194s)
 
 The foundation of the series. A minimal Pipecat voice pipeline using Daily.co for WebRTC transport, OpenAI Whisper for STT, GPT-4o as the LLM, and Cartesia for TTS — under 30 lines of pipeline code.
 
@@ -117,7 +117,7 @@ The foundation of the series. A minimal Pipecat voice pipeline using Daily.co fo
 
 ### Example 02 — Tool Calling: Google Calendar
 
-> Branch: [`example-02-google-calendar`](../../tree/example-02-google-calendar) · [▶ YouTube](https://www.youtube.com/watch?v=PLACEHOLDER&t=0s)
+> Branch: [`example-02-google-calendar`](../../tree/example-02-google-calendar) · [▶ Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=526s)
 
 Adds **function calling** so the bot can read and create Google Calendar events by voice. Introduces the Pipecat tool/function pattern and Google Calendar service account setup.
 
@@ -125,7 +125,7 @@ Adds **function calling** so the bot can read and create Google Calendar events 
 
 ### Example 03 — Observers: Live Transcript via Firebase
 
-> Branch: [`example-03-firebase`](../../tree/example-03-firebase) · [▶ YouTube](https://www.youtube.com/watch?v=PLACEHOLDER&t=0s)
+> Branch: [`example-03-firebase`](../../tree/example-03-firebase) · [▶ Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=805s)
 
 Adds a **pipeline observer** that captures every user utterance, bot reply, and tool call result and pushes them in real time to Firebase Realtime Database. The web app shows a live transcript panel alongside the voice session.
 
@@ -133,7 +133,7 @@ Adds a **pipeline observer** that captures every user utterance, bot reply, and 
 
 ### Example 04 — WebSocket Transport + Flutter
 
-> Branch: [`example-04-websocket-flutter`](../../tree/example-04-websocket-flutter) · [▶ YouTube](https://www.youtube.com/watch?v=PLACEHOLDER&t=0s)
+> Branch: [`example-04-websocket-flutter`](../../tree/example-04-websocket-flutter) · [▶ Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=1108s)
 
 Replaces Daily.co with a **raw WebSocket transport**. The bot runs as an always-on server process. A **Flutter mobile app** connects directly over WebSocket using Pipecat's Protobuf frame serializer — microphone audio in, speaker audio out. Transcript streams to Firebase.
 
@@ -141,7 +141,7 @@ Replaces Daily.co with a **raw WebSocket transport**. The bot runs as an always-
 
 ### Example 05 — Twilio Phone Call
 
-> Branch: [`example-05-twilio`](../../tree/example-05-twilio) · [▶ YouTube](https://www.youtube.com/watch?v=PLACEHOLDER&t=0s)
+> Branch: [`example-05-twilio`](../../tree/example-05-twilio) · [▶ Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=1462s)
 
 No browser, no app — the bot works over a **regular phone call**. The backend places an outbound Twilio call; when the callee picks up, Twilio opens a Media Streams WebSocket and Pipecat processes audio in both directions. Requires a publicly reachable server URL (ngrok works locally).
 
@@ -149,7 +149,7 @@ No browser, no app — the bot works over a **regular phone call**. The backend 
 
 ### Example 06 — Recall.ai: Meeting Bot
 
-> Branch: [`example-06-recall`](../../tree/example-06-recall) · [▶ YouTube](https://www.youtube.com/watch?v=PLACEHOLDER&t=0s)
+> Branch: [`example-06-recall`](../../tree/example-06-recall) · [▶ Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=1892s)
 
 Sends the bot into any **Zoom, Google Meet, or Microsoft Teams** call via [Recall.ai](https://recall.ai). Recall streams the meeting's mixed audio to a FastAPI WebSocket endpoint. A custom `RecallFrameSerializer` bridges Recall's audio format into Pipecat's frame system.
 
@@ -157,7 +157,7 @@ Sends the bot into any **Zoom, Google Meet, or Microsoft Teams** call via [Recal
 
 ### Example 07 — Talking Avatar: Tavus CVI (iframe)
 
-> Branch: [`example-07-tavus-iframe`](../../tree/example-07-tavus-iframe) · [▶ YouTube](https://www.youtube.com/watch?v=PLACEHOLDER&t=0s)
+> Branch: [`example-07-tavus-iframe`](../../tree/example-07-tavus-iframe) · [▶ Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=2278s)
 
 Adds a **talking video avatar** powered by [Tavus CVI](https://tavus.io). The backend uses `TavusTransport` — Tavus manages the conversation room internally and returns a `conversation_url`. The browser embeds it in an `<iframe>` for a full Tavus-hosted avatar experience with no Daily.co setup needed.
 
@@ -165,6 +165,6 @@ Adds a **talking video avatar** powered by [Tavus CVI](https://tavus.io). The ba
 
 ### Example 08 — Talking Avatar: Tavus CVI (Custom WebRTC)
 
-> Branch: [`example-08-tavus-webrtc`](../../tree/example-08-tavus-webrtc) · [▶ YouTube](https://www.youtube.com/watch?v=PLACEHOLDER&t=0s)
+> Branch: [`example-08-tavus-webrtc`](../../tree/example-08-tavus-webrtc) · [▶ Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=2449s)
 
 Same pipeline as Example 07. The frontend instead uses **`@daily-co/daily-js`** to join the underlying Daily.co room programmatically and renders the avatar's video track in a plain `<video>` element — full UI control, no iframe sandbox restrictions.
