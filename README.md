@@ -2,7 +2,7 @@
 
 A progressive collection of voice AI examples built with [Pipecat](https://github.com/pipecat-ai/pipecat), demonstrating real-world features from a basic voice bot all the way to talking video avatars.
 
-> **YouTube walkthrough:** [Watch on YouTube](https://www.youtube.com/watch?v=9lKkAXTh2vs)
+[![How to Build an AI Voice Agent Using Pipecat](https://img.youtube.com/vi/9lKkAXTh2vs/maxresdefault.jpg)](https://www.youtube.com/watch?v=9lKkAXTh2vs)
 
 **Want to try a specific feature?** Each example also lives on its own branch with a self-contained setup — including a full walkthrough, use case diagram, infrastructure overview, and pipeline explanation. Check out the one you want and follow its README directly:
 
