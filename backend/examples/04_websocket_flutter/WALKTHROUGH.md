@@ -1,5 +1,7 @@
 # Example 04 — WebSocket Transport: Flutter App
 
+> **Video:** [18:28 — Example 4: Custom WebSockets for Mobile Apps (Flutter)](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=1108s)
+
 ## What's new vs Example 03
 
 | Area | Examples 01–03 | Example 04 |

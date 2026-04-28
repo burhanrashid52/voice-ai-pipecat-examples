@@ -1,5 +1,7 @@
 # Example 02: Tool Chain — Google Calendar Walkthrough
 
+> **Video:** [8:46 — Example 2: Add Tools (Google Calendar)](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=526s)
+
 This document explains how function calling works in Pipecat, and how all the pieces connect to give the bot access to Google Calendar.
 
 ---

@@ -1,5 +1,7 @@
 # Example 01: Basic Daily.co Bot — Walkthrough
 
+> **Video:** [3:14 — Example 1: Daily.co Agent](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=194s)
+
 This document explains how all the pieces connect together in a working Pipecat voice bot.
 
 ---

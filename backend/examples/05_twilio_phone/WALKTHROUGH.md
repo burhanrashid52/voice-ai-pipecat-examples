@@ -1,5 +1,7 @@
 # Example 05 — Twilio Phone Call: End-to-End Walkthrough
 
+> **Video:** [24:22 — Example 5: Real Phone Calls — Twilio](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=1462s)
+
 This example shows how Pipecat works over PSTN — a regular phone call, no app required. The transport changes from Daily.co WebRTC to Twilio Media Streams over WebSocket. The pipeline, tool chain, and Firebase observer are identical to Example 03.
 
 ---

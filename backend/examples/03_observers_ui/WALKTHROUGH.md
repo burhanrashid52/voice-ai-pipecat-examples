@@ -1,5 +1,7 @@
 # Example 03 — Observers + Firebase Realtime: End-to-End Walkthrough
 
+> **Video:** [13:25 — Example 3: Real-time Updates — Observers and Firebase](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=805s)
+
 This example shows how to tap into every frame flowing through a Pipecat
 pipeline without modifying the pipeline itself. We use a custom **observer**
 to capture user transcriptions and bot replies, then push them to **Firebase

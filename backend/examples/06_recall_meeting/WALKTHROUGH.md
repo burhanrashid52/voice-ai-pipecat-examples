@@ -1,5 +1,7 @@
 # Example 06 — Recall.ai Meeting Bot: Walkthrough
 
+> **Video:** [31:32 — Example 6: Join Meeting — Recall Custom Frame Serializers](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=1892s)
+
 ## What This Example Shows
 
 Pipecat is transport-agnostic, and its serializer abstraction means you can integrate **any** audio source that delivers frames in some custom format — you just write a serializer.

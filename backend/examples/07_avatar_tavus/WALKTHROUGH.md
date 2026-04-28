@@ -1,5 +1,7 @@
 # Example 07 — Human Avatar with Tavus CVI: Walkthrough
 
+> **Video:** [37:58 — Example 7: Adding Human Avatars — Tavus](https://www.youtube.com/watch?v=9lKkAXTh2vs&t=2278s)
+
 ## What This Example Shows
 
 All previous examples used voice only. Here we add a **synchronized video avatar** using [Tavus CVI](https://platform.tavus.io). The user sees a realistic talking face that responds to their voice in real time.
